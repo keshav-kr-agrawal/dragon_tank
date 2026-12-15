@@ -174,6 +174,7 @@ export default function PitchBoardroom({ onBackToHome, initialMetrics }: PitchBo
 
   // References
   const wsRef = useRef<WebSocket | null>(null)
+  const wsRetriesRef = useRef(0)
   const chatBottomRef = useRef<HTMLDivElement | null>(null)
   const currentAudioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -248,14 +249,25 @@ export default function PitchBoardroom({ onBackToHome, initialMetrics }: PitchBo
   // WebSocket Client
   // ---------------------------------------------------------------------------
   const connectWebSocket = useCallback(() => {
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws/pitch'
+    const protocol = typeof window !== 'undefined' && window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const defaultWsUrl =
+      typeof window !== 'undefined'
+        ? `${protocol}//${window.location.host}/ws/pitch`
+        : 'ws://localhost:8000/ws/pitch'
+    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || defaultWsUrl
     const ws = new WebSocket(wsUrl)
     wsRef.current = ws
 
-    ws.onopen = () => setIsConnected(true)
+    ws.onopen = () => {
+      wsRetriesRef.current = 0
+      setIsConnected(true)
+    }
     ws.onclose = () => {
       setIsConnected(false)
-      setTimeout(connectWebSocket, 2000)
+      if (wsRetriesRef.current < 3) {
+        wsRetriesRef.current += 1
+        setTimeout(connectWebSocket, 2000)
+      }
     }
     ws.onerror = () => setIsConnected(false)
 
@@ -415,6 +427,86 @@ export default function PitchBoardroom({ onBackToHome, initialMetrics }: PitchBo
   }, [connectWebSocket])
 
   // ---------------------------------------------------------------------------
+  // HTTP Fallback for Serverless Environments (e.g. Vercel)
+  // ---------------------------------------------------------------------------
+  const sendViaHttpFallback = async (text: string, isDecisionPhase = false) => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || ''
+    if (!isDecisionPhase) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `msg_${Date.now()}_${Math.random()}`,
+          role: 'founder',
+          speaker: 'Founder',
+          content: text,
+          timestamp: 'Just now'
+        }
+      ])
+    }
+
+    setIsEvaluating(true)
+    setEvaluatingText(
+      isDecisionPhase
+        ? 'The Sharks are delivering their final formal viability ruling...'
+        : replyTargetDragon
+          ? `${replyTargetDragon} is preparing a formal evaluation...`
+          : 'The Sharks are evaluating societal need, feasibility & viability...'
+    )
+
+    try {
+      const res = await fetch(`${apiBase}/api/pitch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          replying_to: replyTargetDragon,
+          metrics: businessMetrics,
+          chat_history: messages.slice(-10).map((m) => ({
+            role: m.role,
+            speaker: m.speaker,
+            content: m.content
+          })),
+          is_decision_phase: isDecisionPhase
+        })
+      })
+
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const data = await res.json()
+
+      setIsEvaluating(false)
+      if (data.dragon?.id) setActiveSpeaker(data.dragon.id)
+      if (data.metrics) setBusinessMetrics((prev) => ({ ...prev, ...data.metrics }))
+      if (data.dragon_statuses) {
+        setDragons((prev) =>
+          prev.map((d) => ({
+            ...d,
+            status: data.dragon_statuses[d.id] || d.status
+          }))
+        )
+      }
+      if (data.message) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `turn_${Date.now()}_${Math.random()}`,
+            role: 'dragon',
+            speaker: data.message.speaker,
+            dragonId: data.dragon?.id,
+            content: data.message.content,
+            action: data.action,
+            tone_badge: data.tone_badge,
+            timestamp: 'Just now'
+          }
+        ])
+      }
+      setTimeout(() => setActiveSpeaker(null), 3500)
+    } catch (err) {
+      console.error('HTTP fallback error:', err)
+      setIsEvaluating(false)
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Send Pitch Action
   // ---------------------------------------------------------------------------
   const handleSend = (overrideText?: string) => {
@@ -444,6 +536,9 @@ export default function PitchBoardroom({ onBackToHome, initialMetrics }: PitchBo
         })
       )
       setInputText('')
+    } else {
+      setInputText('')
+      void sendViaHttpFallback(text, false)
     }
   }
 
@@ -520,14 +615,18 @@ export default function PitchBoardroom({ onBackToHome, initialMetrics }: PitchBo
   // Verdict / Reset / Utility Handlers
   // ---------------------------------------------------------------------------
   const handleVerdict = () => {
+    const verdictPrompt =
+      'Sharks, please deliver your final formal ruling on our venture viability, feasibility, and next steps.'
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(
         JSON.stringify({
           type: 'call_for_decisions',
-          text: 'Sharks, please deliver your final formal ruling on our venture viability, feasibility, and next steps.',
+          text: verdictPrompt,
           metrics: businessMetrics
         })
       )
+    } else {
+      void sendViaHttpFallback(verdictPrompt, true)
     }
   }
 

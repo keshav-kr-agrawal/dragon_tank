@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 # OpenAI SDK (Multi-LLM Router)
 try:
@@ -622,6 +623,8 @@ app.add_middleware(
 )
 
 @app.get("/")
+@app.get("/api")
+@app.get("/api/health")
 def health_check():
     return {
         "status": "online",
@@ -633,7 +636,97 @@ def health_check():
         "active_models": FALLBACK_MODELS
     }
 
+
+class PitchHttpRequest(BaseModel):
+    text: str
+    replying_to: Optional[str] = None
+    metrics: Dict[str, Any] = Field(default_factory=dict)
+    chat_history: List[Dict[str, Any]] = Field(default_factory=list)
+    is_decision_phase: bool = False
+    session_id: Optional[str] = None
+
+
+@app.post("/api/pitch")
+@app.post("/pitch")
+async def http_pitch_endpoint(req: PitchHttpRequest):
+    """Stateless HTTP endpoint for serverless environments (e.g. Vercel) where WebSockets are unavailable."""
+    session_id = req.session_id or f"dragon_tank_http_{int(asyncio.get_event_loop().time() * 1000)}"
+    replying_to = req.replying_to
+    if replying_to and replying_to.lower() in ["all", "all dragons", "all sharks", "open floor", "none"]:
+        replying_to = None
+
+    business_metrics = dict(req.metrics)
+    dragon_statuses: Dict[str, str] = {k: "listening" for k in DRAGON_PERSONAS.keys()}
+
+    is_decision = req.is_decision_phase or any(
+        kw in req.text.lower()
+        for kw in ["final decision", "are you in or out", "give me your verdict", "deal or no deal", "final call", "final ruling"]
+    )
+
+    boardroom_data, llm_provider = await orchestrate_boardroom_exchange(
+        latest_user_pitch=req.text,
+        chat_history=req.chat_history,
+        current_metrics=business_metrics,
+        dragon_statuses=dragon_statuses,
+        replying_to=replying_to,
+        is_decision_phase=is_decision,
+    )
+
+    if "viability_assessment" in boardroom_data:
+        for k, v in boardroom_data["viability_assessment"].items():
+            if v:
+                business_metrics[k] = str(v)
+
+    turns = boardroom_data.get("turns", [])
+    turn = turns[0] if turns else {
+        "speaker_id": "tech",
+        "action": "guidance",
+        "tone_badge": "💡 Strategic Guidance",
+        "content": "Founder, clarify your target user, unit cost, and how your solution creates measurable value."
+    }
+
+    speaker_id = turn.get("speaker_id", "tech")
+    dragon_info = DRAGON_PERSONAS.get(speaker_id, DRAGON_PERSONAS["tech"])
+    content = turn.get("content", "")
+    action = turn.get("action", "guidance")
+    tone_badge = turn.get("tone_badge", "💡 Strategic Guidance")
+
+    for k in dragon_statuses.keys():
+        dragon_statuses[k] = "speaking" if k == speaker_id else "listening"
+
+    dragon_msg = {
+        "role": "dragon",
+        "speaker": dragon_info["name"],
+        "dragon_id": speaker_id,
+        "title": dragon_info["title"],
+        "content": content,
+        "action": action,
+        "tone_badge": tone_badge,
+        "is_interruption": False,
+        "interrupted_speaker": None,
+        "timestamp": "Just now"
+    }
+
+    updated_history = list(req.chat_history) + [
+        {"role": "founder", "speaker": "Founder", "content": req.text, "timestamp": "Just now"},
+        dragon_msg,
+    ]
+    asyncio.create_task(save_session_to_supabase(session_id, updated_history, business_metrics))
+
+    return {
+        "session_id": session_id,
+        "dragon": dragon_info,
+        "message": dragon_msg,
+        "action": action,
+        "tone_badge": tone_badge,
+        "metrics": business_metrics,
+        "dragon_statuses": dragon_statuses,
+        "offers": [],
+        "llm_provider": llm_provider
+    }
+
 @app.websocket("/ws/pitch")
+@app.websocket("/api/ws/pitch")
 async def websocket_pitch_endpoint(websocket: WebSocket):
     await websocket.accept()
     session_id = f"dragon_tank_{int(asyncio.get_event_loop().time() * 1000)}"
