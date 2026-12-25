@@ -2,15 +2,14 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Dragon Tank India — Student Venture Mentorship & Viability Simulator',
+  title: 'Dragon Tank: test your student project before the real world does',
   description:
-    'A real-world AI boardroom for college innovators. Pitch to 6 iconic mentors for deep one-at-a-time examination, constructive formal guidance, and viability analysis.',
+    'Pitch your college project to six AI Dragons. Get honest business feedback, understand every word of it, and leave with tests you can run this week.',
 }
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
 }
 
 export default function RootLayout({

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
-# Dragon Tank India AI Simulator Launcher
+# Dragon Tank AI Simulator Launcher
 # Starts FastAPI backend (port 8000) and Next.js frontend (port 3000)
 
 echo "=========================================================="
-echo "      DRAGON TANK INDIA - LIVE AI VOICE SIMULATOR         "
+echo "      DRAGON TANK                              "
 echo "=========================================================="
 
 cleanup() {
@@ -20,7 +20,7 @@ trap cleanup SIGINT SIGTERM
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-echo "1. Starting FastAPI LangGraph backend on http://localhost:8000 ..."
+echo "1. Starting FastAPI backend on http://localhost:8000 ..."
 python3 -m uvicorn backend.server:app --host 0.0.0.0 --port 8000 --reload &
 BACKEND_PID=$!
 

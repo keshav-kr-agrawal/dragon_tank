@@ -100,13 +100,13 @@ export default function BezelDial({
               {unit}
             </span>
           </div>
-          <span className="text-[10px] font-medium tracking-wide uppercase text-stone-500 mt-0.5">
+          <span className="text-xs font-medium text-stone-600 mt-0.5">
             {sublabel || (isHealthy ? 'Healthy' : isWarning ? 'Modest' : 'Deficit')}
           </span>
         </div>
       </div>
 
-      <span className="text-xs font-semibold text-stone-700 tracking-tight mt-1 text-center">
+      <span className="text-sm font-semibold text-stone-700 mt-1 text-center">
         {label}
       </span>
     </div>
