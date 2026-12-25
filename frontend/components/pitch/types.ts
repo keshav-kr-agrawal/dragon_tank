@@ -104,6 +104,14 @@ export interface Note {
   followUps: Note[]
 }
 
+export interface Kit {
+  script: { part: string; text: string }[]
+  slides: { title: string; points: string[]; show: string }[]
+  hard_questions: { question: string; prepare: string }[]
+  /** Numbers in the text that the student never gave */
+  check_numbers: string[]
+}
+
 export interface Session {
   id: string
   updatedAt: number
@@ -117,6 +125,9 @@ export interface Session {
   tests: { task: string; result: string }[]
   /** Score after every turn */
   scores: number[]
+  /** The pitch to present, and how many turns the Dragons had heard when it was written */
+  kit?: Kit
+  kitTurn?: number
 }
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`

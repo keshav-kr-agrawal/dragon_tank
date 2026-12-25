@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import server
-from evaluation import build_turn, inr, judge_pillars, merge_project, number_checks, overall
+from evaluation import build_kit, build_turn, inr, judge_pillars, merge_project, number_checks, overall
 from glossary import lookup, terms_in
 
 IDS = list(server.DRAGON_PERSONAS)
@@ -115,6 +115,8 @@ def api(monkeypatch):
     monkeypatch.setattr(server, "openai_client", None)
     monkeypatch.setattr(server, "gemini_client", None)
     monkeypatch.setattr(server, "supabase_client", None)
+    server._recent.clear()
+    server._today.update(day=0, count=0)
     return TestClient(server.app)
 
 
@@ -167,3 +169,42 @@ def test_explain_uses_ai_then_glossary(api, monkeypatch):
     online = api.post("/api/explain", json={"text": "CAC", "hinglish": True, "project": {"price_inr": 60, "unit_cost_inr": 45}}).json()
     assert online["source"] == "ai" and online["formula"] == ""
     assert "Hinglish" in calls[0] and "25%" in calls[0]
+
+
+FACTS = {"price_inr": 120, "unit_cost_inr": 78}
+SAID = "We sold 1.8 lakh last month. 210 students ordered. We charge 120 and it costs us 78."
+
+
+@pytest.mark.parametrize("text,unknown", [
+    ("210 students ordered. We sold ₹1,80,000 and keep ₹42 on each order, a 35% margin.", []),
+    ("We have 3 riders and [what riders cost per order].", []),
+    ("We sold ₹18 lakh to 500 students and grow 40% a month.", ["₹18 lakh", "500", "40%"]),
+])
+def test_numbers_the_student_never_gave_are_flagged(text, unknown):
+    raw = {"script": [{"part": "Proof", "text": text}], "slides": [{"title": "Students pay", "points": []}]}
+    assert build_kit(raw, FACTS, SAID)["check_numbers"] == unknown
+
+
+def test_kit_needs_a_pitch_and_a_complete_answer(api, monkeypatch):
+    founder = [{"role": "founder", "content": SAID}]
+    assert api.post("/api/kit", json={"history": [{"role": "dragon", "content": "Well?"}]}).status_code == 422
+    assert api.post("/api/kit", json={"history": founder}).status_code == 503
+    good = {"script": [{"part": "Problem", "text": "Hungry at night."}], "slides": [{"title": "Students pay", "points": ["210 ordered"]}]}
+    calls = use_ai(monkeypatch, "{}", json.dumps(good))
+    body = api.post("/api/kit", json={"history": founder, "project": FACTS}).json()
+    assert len(calls) == 2 and "35%" in calls[1] and body["slides"][0]["title"] == "Students pay"
+
+
+def test_one_visitor_cannot_use_up_the_budget(api, monkeypatch):
+    monkeypatch.setattr(server, "REQUESTS_PER_MINUTE", 2)
+    ask = lambda ip: api.post("/api/explain", json={"text": "CAC"}, headers={"x-forwarded-for": ip}).status_code
+    assert [ask("1.1.1.1") for _ in range(3)] == [200, 200, 429] and ask("2.2.2.2") == 200
+    # Our own frontend server, with no visitor address: students must not block each other
+    assert [api.post("/api/explain", json={"text": "CAC"}).status_code for _ in range(4)] == [200] * 4
+    monkeypatch.setattr(server, "REQUESTS_PER_DAY", 7)
+    assert ask("3.3.3.3") == 429
+    assert api.get("/api/health").status_code == 200
+
+
+def test_oversized_request_is_refused(api):
+    assert api.post("/api/explain", json={"text": "CAC", "project": {"x": "a" * 700_000}}).status_code == 413

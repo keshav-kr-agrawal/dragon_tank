@@ -48,6 +48,11 @@ export function savePitch(session: Session) {
 
 export const deletePitch = (id: string) => store(listPitches().filter((s) => s.id !== id))
 
+export function deleteAllPitches() {
+  localStorage.removeItem(KEY)
+  localStorage.removeItem(OLD_KEY)
+}
+
 export function pitchName(session: Session) {
   if (session.project.name) return String(session.project.name)
   const first = session.messages[0]?.content.replace(/^Who has the problem: /, '').split('\n')[0] ?? ''

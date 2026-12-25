@@ -1,11 +1,11 @@
 import React from 'react'
 import { ALL_DRAGON_PROFILES } from '../dragonDialogues'
-import DragonFace, { Mood, VOTE_MOOD } from './DragonFace'
+import { DragonAvatar, Mood, VOTE_MOOD } from './DragonFace'
 import { DRAGON_FOCUS, firstName } from './dragons'
 import type { Vote } from './types'
 import { DecisionTag } from './Verdict'
 
-/** The six Dragons behind their table. They react, and tapping one sends the next answer to them. */
+/** The six Dragons. Tapping one sends the next answer to them. */
 export default function DragonPanel({
   target, onTarget, thinking, speaker, speakerMood, votes
 }: {
@@ -17,7 +17,7 @@ export default function DragonPanel({
   votes: Vote[]
 }) {
   return (
-    <div role="group" aria-label="Choose who should answer next" className="grid shrink-0 grid-cols-6 border-b-4 border-table px-1 pt-3 sm:px-5">
+    <div role="group" aria-label="Choose who should answer next" className="grid shrink-0 grid-cols-6 border-b border-line px-1 py-2 sm:px-5">
       {ALL_DRAGON_PROFILES.map(({ id, name }) => {
         const vote = votes.find((v) => v.dragon_id === id)
         const chosen = target === id
@@ -30,24 +30,19 @@ export default function DragonPanel({
             aria-label={`${name}, tests ${DRAGON_FOCUS[id].tests.toLowerCase()}`}
             title={chosen ? 'Let any Dragon answer' : `Ask ${name}`}
             onClick={() => onTarget(chosen ? null : id)}
-            className={`group flex min-w-0 flex-col items-center rounded-t-2xl px-0.5 pb-2 pt-1 text-center transition-colors ${
-              chosen ? 'bg-white/15' : 'hover:bg-white/[0.07]'
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 text-center transition-colors sm:flex-row sm:gap-2.5 sm:px-2 sm:text-left ${
+              chosen ? 'bg-surface' : 'hover:bg-surface'
             }`}
           >
-            <DragonFace
-              id={id}
-              mood={mood}
-              size="100%"
-              className={`block aspect-square h-auto w-full max-w-[3.4rem] shrink-0 transition-transform duration-300 group-hover:-translate-y-1 sm:max-w-[4.5rem] ${
-                speaking || chosen ? '-translate-y-1 scale-110' : ''
-              }`}
-            />
-            <span className="mt-1.5 max-w-full shrink-0 truncate text-xs leading-5 font-semibold text-white sm:text-sm">{firstName(id)}</span>
-            {vote ? (
-              <span className="mt-1"><DecisionTag decision={vote.decision} short /></span>
-            ) : (
-              <span className="hidden text-xs text-lilac sm:block">{DRAGON_FOCUS[id].tests}</span>
-            )}
+            <DragonAvatar id={id} mood={mood} size={44} ring={chosen || speaking} />
+            <span className="min-w-0 max-w-full">
+              <span className="block truncate text-xs font-semibold leading-5 sm:text-sm">{firstName(id)}</span>
+              {vote ? (
+                <DecisionTag decision={vote.decision} short />
+              ) : (
+                <span className="hidden truncate text-xs text-muted sm:block">{DRAGON_FOCUS[id].tests}</span>
+              )}
+            </span>
           </button>
         )
       })}

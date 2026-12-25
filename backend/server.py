@@ -4,19 +4,22 @@ import json
 import asyncio
 import logging
 import base64
+import ipaddress
 import re
+import time
 import uuid
+from collections import defaultdict, deque
 from typing import Dict, Any, List, Literal, Optional, Tuple
 from dotenv import load_dotenv
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 # Works both as `backend.server` (from the repo root) and as `server` (from this folder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from evaluation import PILLARS, build_explanation, build_turn, merge_project, number_checks
+from evaluation import PILLARS, build_explanation, build_kit, build_turn, merge_project, number_checks
 from glossary import lookup
 
 # OpenAI SDK (Multi-LLM Router)
@@ -496,6 +499,27 @@ MODE_REQUESTS = {
     "question": "Answer the student's question.",
 }
 
+KIT_SYSTEM = f"""You help a college student in India present their project out loud to a class, a hackathon jury or an incubator, after tough questioning in Dragon Tank.
+
+{HONESTY_RULES}
+
+LANGUAGE
+- Write the script the way a student speaks: first person, short sentences, easy to say aloud. No buzzwords, no slogans.
+
+RULES FOR THE SCRIPT AND SLIDES
+- Use only facts and numbers the founder stated, or that are listed as calculated from them. Never use a number a Dragon guessed.
+- Where an important fact is missing, leave a gap in square brackets that names it, for example [what riders cost per order]. Never fill a gap yourself.
+- Do not hide the weakest point. Say it and say what is being done about it. Juries ask about it anyway.
+- The whole script together is 110 to 150 words, about one minute.
+
+Return only JSON:
+{{
+  "script": [{{"part": "Problem", "text": "what to say"}}, {{"part": "Solution", "text": ""}}, {{"part": "Proof", "text": ""}}, {{"part": "Money", "text": ""}}, {{"part": "What we need", "text": ""}}],
+  "slides": [{{"title": "a full sentence that makes the point of the slide", "points": ["1 to 3 short points"], "show": "the photo, chart or screenshot to put there, or null"}}],
+  "hard_questions": [{{"question": "a question the jury will probably ask", "prepare": "what to have ready. Never the answer itself if the founder has not given it"}}]
+}}
+Give 6 to 8 slides and exactly 3 hard questions."""
+
 
 # -----------------------------------------------------------------------------
 # API
@@ -504,10 +528,58 @@ app = FastAPI(title="Dragon Tank")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
+
+# -----------------------------------------------------------------------------
+# Limits: every AI answer costs money, so one visitor must not be able to use up the budget.
+# Counted in memory, so each server instance counts for itself.
+# -----------------------------------------------------------------------------
+MAX_BODY_BYTES = 600_000
+# A whole college can share one internet address, so this is generous
+REQUESTS_PER_MINUTE = int(os.getenv("REQUESTS_PER_MINUTE", "60"))
+REQUESTS_PER_DAY = int(os.getenv("REQUESTS_PER_DAY", "5000"))  # all visitors together
+_recent: Dict[str, deque] = defaultdict(deque)
+_today = {"day": 0, "count": 0}
+
+
+def visitor_address(request: Request) -> Optional[str]:
+    """The visitor's internet address, or None if we only see our own frontend server."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    if forwarded:
+        return forwarded
+    host = request.client.host if request.client else ""
+    try:
+        return None if ipaddress.ip_address(host).is_private else host
+    except ValueError:
+        return None
+
+
+def limit_requests(request: Request) -> None:
+    if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="This conversation is too long to send. Please start a new pitch.")
+
+    now = time.time()
+    visitor = visitor_address(request)
+    if len(_recent) > 10_000:
+        for key in [k for k, times in _recent.items() if not times or times[-1] < now - 60]:
+            del _recent[key]
+    # Without an address everyone would share one limit and block each other, so only the daily limit applies
+    times = _recent[visitor] if visitor else deque()
+    while times and times[0] < now - 60:
+        times.popleft()
+    if len(times) >= REQUESTS_PER_MINUTE:
+        raise HTTPException(status_code=429, detail="Too many requests from your network. Your words are safe. Please wait a minute and try again.")
+
+    day = int(now // 86_400)
+    if _today["day"] != day:
+        _today.update(day=day, count=0)
+    if _today["count"] >= REQUESTS_PER_DAY:
+        raise HTTPException(status_code=429, detail="The Dragons have heard all the pitches they can today. Your words are safe. Please come back tomorrow.")
+    times.append(now)
+    _today["count"] += 1
 
 
 class Message(BaseModel):
@@ -525,6 +597,11 @@ class PitchRequest(BaseModel):
     final: bool = False
     open_tasks: List[str] = Field(default_factory=list, max_length=10)
     session_id: Optional[str] = Field(None, pattern=r"^[0-9a-f-]{36}$")
+
+
+class KitRequest(BaseModel):
+    history: List[Message] = Field(min_length=1, max_length=200)
+    project: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ExplainRequest(BaseModel):
@@ -573,7 +650,7 @@ def health_check():
     }
 
 
-@app.post("/api/pitch")
+@app.post("/api/pitch", dependencies=[Depends(limit_requests)])
 async def pitch(req: PitchRequest, background: BackgroundTasks):
     """One turn: the founder speaks and one Dragon answers. With final=true, all six vote."""
     text = req.text.strip()
@@ -645,7 +722,7 @@ Return only JSON in this shape:
     return {"session_id": session_id, "model": model, **turn}
 
 
-@app.post("/api/explain")
+@app.post("/api/explain", dependencies=[Depends(limit_requests)])
 async def explain(req: ExplainRequest):
     """Private help for the student: word meanings, formulas and follow-up questions."""
     language = (
@@ -680,6 +757,27 @@ TASK
             "formula_parts": [], "example": entry["example"], "for_you": "", "do_next": "",
             "watch_out": entry["watch_out"], "source": "glossary",
         }
+
+
+@app.post("/api/kit", dependencies=[Depends(limit_requests)])
+async def kit(req: KitRequest):
+    """A one-minute script, slide outline and likely questions, using only what the student has said."""
+    founder_text = "\n".join(m.content for m in req.history if m.role == "founder")
+    if not founder_text:
+        raise HTTPException(status_code=422, detail="Pitch your project first.")
+    prompt = f"""CONVERSATION
+{conversation(req.history)}
+
+FACTS THE FOUNDER HAS STATED
+{project_facts(req.project)}
+
+TASK
+Write the script, slides and hard questions for this project."""
+    try:
+        answer, _ = await ask_ai(KIT_SYSTEM, prompt, lambda raw: build_kit(raw, req.project, founder_text), 0.4)
+        return answer
+    except AIUnavailable as e:
+        raise ai_error(e)
 
 
 if __name__ == "__main__":

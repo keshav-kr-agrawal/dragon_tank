@@ -13,6 +13,7 @@ Dragon Tank is a learning tool. The Dragons are AI characters inspired by public
 - **Do the test, then come back**: press "I did this", report what happened, and the Dragons judge the new proof.
 - **Get a score that is hard to earn** (see below). Every reply shows what the answer did to the score.
 - **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The verdict can be shared as a picture, and the full report saved as a PDF.
+- **Get a pitch to present**: a one-minute script with a practice timer, a slide outline and three likely jury questions. It uses only what the student said. Missing facts are left as marked gaps, and any number the student never gave is flagged by code.
 - **Keep several projects**: the last 20 pitches are saved in this browser only, and can be continued or deleted on the home page.
 
 ## Why the feedback is not "great idea!" every time
@@ -36,7 +37,7 @@ The AI writes the words, but it does not have the last say on the score. [`backe
 
 ## Quick start
 
-You need Node.js 18.17+, Python 3.10+ and a [Gemini API key](https://aistudio.google.com/).
+You need Node.js 20.9+, Python 3.10+ and a [Gemini API key](https://aistudio.google.com/).
 
 ```bash
 python3 -m venv venv && source venv/bin/activate
@@ -62,9 +63,10 @@ pip install pytest httpx && python -m pytest backend/tests
 ## How it is built
 
 ```
-Browser (Next.js 14, React, Tailwind)
+Browser (Next.js 16, React, Tailwind)
    │  POST /api/pitch      one turn, or the final verdict
    │  POST /api/explain    word meaning, formula, private question
+   │  POST /api/kit        script, slides and likely questions
    ▼
 FastAPI ── Gemini (several models) ── OpenAI if Gemini fails
    │         └─ evaluation.py checks and scores every answer
@@ -83,6 +85,20 @@ The backend keeps no session in memory. The browser sends the conversation with 
 | `frontend/components/PitchBoardroom.tsx` | Pitch room |
 | `frontend/components/pitch/` | Dragon drawings, notebook, word selection, guided pitch, verdict, share picture, saved pitches |
 | `supabase/schema.sql` | Database setup |
+
+## Before you launch
+
+1. Set `GEMINI_API_KEY` on the server, and a spending limit for it in Google AI Studio.
+2. Set `NEXT_PUBLIC_CONTACT_EMAIL`, so the privacy and terms pages show how to reach you. Have someone who knows Indian data protection law read both pages.
+3. Set `NEXT_PUBLIC_SITE_URL` if you do not host on Vercel. Link previews need it.
+4. Check `REQUESTS_PER_MINUTE` (per internet address, 60) and `REQUESTS_PER_DAY` (everyone together, 5000). They are counted in memory by each server instance, so they slow abuse down but are not an exact limit. The per-address limit needs a host or proxy that sends `X-Forwarded-For`, as Vercel and a normal nginx setup do. Do not expose the backend directly to the internet: it trusts the visitor address sent by the proxy in front of it.
+5. If you ran an older `supabase/schema.sql`, remove the rule that let every logged-in user read every pitch:
+
+```sql
+DROP POLICY IF EXISTS "Allow authenticated read own sessions" ON public.sessions;
+```
+
+Supabase is optional. Without it, no conversation is stored on the server, and the privacy page says so by itself.
 
 ## The six Dragons
 

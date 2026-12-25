@@ -1,16 +1,16 @@
 import React, { useRef, useState } from 'react'
-import { FileText, Share2 } from 'lucide-react'
+import { FileText, Presentation, Share2 } from 'lucide-react'
 import type { Message, Session, Vote } from './types'
 import { DECISION_LABEL, EVIDENCE_LABEL, openSteps, PILLARS } from './types'
-import DragonFace, { VOTE_MOOD } from './DragonFace'
+import { DragonAvatar, VOTE_MOOD } from './DragonFace'
 import { dragonById } from './dragons'
 import { shareVerdict } from './share'
 import { pitchName } from './storage'
 
 const DECISION_STYLE = {
-  in: 'bg-[#8CEBB4] text-[#063B1E]',
-  in_if: 'bg-marigold text-ink',
-  out: 'bg-[#FF9C9C] text-[#4A0A0A]'
+  in: 'bg-[#DDF3E4] text-[#0B5A2B]',
+  in_if: 'bg-[#FDEFC8] text-[#6B4700]',
+  out: 'bg-[#FBE0DE] text-[#8A1C14]'
 }
 
 export function DecisionTag({ decision, short }: { decision: Vote['decision']; short?: boolean }) {
@@ -23,12 +23,14 @@ export function DecisionTag({ decision, short }: { decision: Vote['decision']; s
 
 /** The vote. While `revealed` is below six, the Dragons are still answering one by one. */
 export default function Verdict({
-  message, session, revealed, onSkip, children
+  message, session, revealed, onSkip, onKit, children
 }: {
   message: Message
   session: Session
   revealed: number
   onSkip: () => void
+  /** Opens the notebook page that writes the pitch to present */
+  onKit: () => void
   children: React.ReactNode
 }) {
   const listRef = useRef<HTMLUListElement>(null)
@@ -49,19 +51,19 @@ export default function Verdict({
 
   return (
     <article aria-label="Final verdict">
-      <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">In or out?</h2>
+      <h2 className="font-display text-3xl font-semibold">In or out?</h2>
       <ul ref={listRef} className="mt-5 space-y-5" aria-live="polite">
         {votes.slice(0, revealed).map((vote) => (
           <li key={vote.dragon_id} className="vote-in flex gap-3.5 text-base leading-relaxed">
-            <DragonFace id={vote.dragon_id} mood={VOTE_MOOD[vote.decision]} size={52} className="shrink-0" />
+            <DragonAvatar id={vote.dragon_id} mood={VOTE_MOOD[vote.decision]} />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="font-semibold text-white">{dragonById(vote.dragon_id).name}</span>
+                <span className="font-semibold">{dragonById(vote.dragon_id).name}</span>
                 <DecisionTag decision={vote.decision} />
               </p>
               <p data-explainable className="mt-1">{vote.reason}</p>
               {vote.condition && vote.decision !== 'in' && (
-                <p data-explainable className="mt-1 text-lilac">What would change this: {vote.condition}</p>
+                <p data-explainable className="mt-1 text-muted">What would change this: {vote.condition}</p>
               )}
             </div>
           </li>
@@ -69,20 +71,21 @@ export default function Verdict({
       </ul>
 
       {!finished ? (
-        <button onClick={onSkip} className="btn-dark mt-6">Show everyone now</button>
+        <button onClick={onSkip} className="btn-secondary mt-6">Show everyone now</button>
       ) : (
-        <div className="vote-in mt-8 rounded-3xl bg-white/10 p-5 sm:p-7">
+        <div className="vote-in mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-7">
           <p className="flex flex-wrap items-baseline gap-x-3">
-            <span className="font-display text-7xl font-extrabold leading-none text-marigold">{message.score}</span>
-            <span className="text-lilac">out of 100</span>
+            <span className="font-display text-7xl font-bold leading-none">{message.score}</span>
+            <span className="text-muted">out of 100</span>
           </p>
-          <p className="mt-2 font-display text-2xl font-bold text-white">{message.verdict}</p>
+          <p className="mt-2 font-display text-2xl font-semibold">{message.verdict}</p>
           <div className="mt-3 text-base leading-relaxed">{children}</div>
           <div className="mt-6 flex flex-wrap gap-2.5">
-            <button onClick={share} className="btn-marigold flex items-center gap-2"><Share2 size={17} /> Share my verdict</button>
-            <button onClick={() => window.print()} className="btn-dark flex items-center gap-2"><FileText size={17} /> Save report as PDF</button>
+            <button onClick={share} className="btn-primary"><Share2 size={17} /> Share my verdict</button>
+            <button onClick={() => window.print()} className="btn-secondary"><FileText size={17} /> Save report as PDF</button>
+            <button onClick={onKit} className="btn-secondary"><Presentation size={17} /> Write my pitch</button>
           </div>
-          {problem && <p role="alert" className="mt-3 text-[#FFB4B4]">{problem}</p>}
+          {problem && <p role="alert" className="mt-3 text-red-800">{problem}</p>}
         </div>
       )}
     </article>
@@ -155,6 +158,19 @@ export function PrintReport({ session }: { session: Session }) {
               <li key={s.task} className="mb-2 break-inside-avoid">
                 <strong>{s.task}.</strong> {s.how} {s.done_when && <>Result to look for: {s.done_when}</>} {s.effort}
               </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {session.kit && (
+        <>
+          <Heading>One-minute pitch</Heading>
+          {session.kit.script.map((p) => <p key={p.part} className="mb-2"><strong>{p.part}.</strong> {p.text}</p>)}
+          <Heading>Slides</Heading>
+          <ol className="list-decimal pl-5">
+            {session.kit.slides.map((s) => (
+              <li key={s.title} className="mb-2 break-inside-avoid"><strong>{s.title}.</strong> {s.points.join('. ')}</li>
             ))}
           </ol>
         </>

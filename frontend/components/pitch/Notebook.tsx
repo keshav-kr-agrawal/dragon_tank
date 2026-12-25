@@ -2,9 +2,10 @@ import React, { useEffect, useRef, useState } from 'react'
 import { ChevronDown, RotateCw, X } from 'lucide-react'
 import type { Assessment, NextStep, Note, Plan, Session } from './types'
 import { EVIDENCE_LABEL, openSteps, PILLARS } from './types'
+import KitPage from './KitPage'
 import { IconSend } from '../IshaanIcons'
 
-export type NotebookTab = 'notes' | 'plan' | 'score'
+export type NotebookTab = 'notes' | 'plan' | 'score' | 'kit'
 
 interface NotebookProps {
   tab: NotebookTab
@@ -25,20 +26,22 @@ interface NotebookProps {
   busy: boolean
   scores: number[]
   assessment: Assessment | null
+  kit: React.ComponentProps<typeof KitPage>
   onClose: () => void
 }
 
 const TABS: { id: NotebookTab; label: string }[] = [
-  { id: 'notes', label: 'My notes' },
-  { id: 'plan', label: 'What to do' },
-  { id: 'score', label: 'Score' }
+  { id: 'notes', label: 'Notes' },
+  { id: 'plan', label: 'To do' },
+  { id: 'score', label: 'Score' },
+  { id: 'kit', label: 'My pitch' }
 ]
 
 export default function Notebook(props: NotebookProps) {
   const { tab, onTab, onClose } = props
   return (
     <div className="flex h-full min-h-0 flex-col bg-white text-ink">
-      <div className="flex items-center gap-1 border-b border-ink/15 bg-white pl-7 pr-3 pt-2">
+      <div className="flex items-center gap-1 border-b border-line px-3 pt-1">
         <div role="tablist" aria-label="Notebook" className="flex flex-1">
           {TABS.map((t) => (
             <button
@@ -48,25 +51,26 @@ export default function Notebook(props: NotebookProps) {
               aria-selected={tab === t.id}
               aria-controls="notebook-page"
               onClick={() => onTab(t.id)}
-              className={`-mb-px border-b-2 px-3 py-3 text-sm font-semibold transition-colors ${
+              className={`-mb-px border-b-2 px-2.5 py-3 text-sm sm:px-3 font-semibold transition-colors ${
                 tab === t.id
-                  ? 'border-marigold text-ink'
-                  : 'border-transparent text-ink/70 hover:text-ink'
+                  ? 'border-ink text-ink'
+                  : 'border-transparent text-muted hover:text-ink'
               }`}
             >
               {t.label}
             </button>
           ))}
         </div>
-        <button onClick={onClose} aria-label="Close notebook" className="rounded-lg p-2.5 hover:bg-ink/10 lg:hidden">
+        <button onClick={onClose} aria-label="Close notebook" className="rounded-lg p-2.5 hover:bg-surface lg:hidden">
           <X size={18} />
         </button>
       </div>
 
-      <div key={tab} id="notebook-page" role="tabpanel" aria-labelledby={`tab-${tab}`} className="notebook-page flex min-h-0 flex-1 flex-col">
+      <div key={tab} id="notebook-page" role="tabpanel" aria-labelledby={`tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
         {tab === 'notes' && <NotesPage {...props} />}
         {tab === 'plan' && <PlanPage {...props} />}
         {tab === 'score' && <ScorePage {...props} />}
+        {tab === 'kit' && <KitPage {...props.kit} />}
       </div>
     </div>
   )
@@ -86,16 +90,16 @@ function NotesPage({
 
   return (
     <>
-      <div className="flex items-center justify-between gap-3 pl-10 pr-5 pt-4 text-[13px] text-ink/70">
+      <div className="flex items-center justify-between gap-3 px-6 pt-4 text-[13px] text-muted">
         <span>Private. The Dragons cannot see this.</span>
-        <div role="group" aria-label="Language of explanations" className="flex shrink-0 rounded-lg bg-ink/10 p-0.5">
+        <div role="group" aria-label="Language of explanations" className="flex shrink-0 rounded-lg bg-surface p-0.5">
           {[false, true].map((value) => (
             <button
               key={String(value)}
               aria-pressed={hinglish === value}
               onClick={() => onHinglish(value)}
               className={`rounded-md px-2.5 py-1.5 font-semibold ${
-                hinglish === value ? 'bg-white text-ink shadow-sm' : 'text-ink/70 hover:text-ink'
+                hinglish === value ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
               }`}
             >
               {value ? 'Hinglish' : 'English'}
@@ -104,21 +108,21 @@ function NotesPage({
         </div>
       </div>
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-4 pl-10 pr-5">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-4 px-6">
         {notes.length === 0 ? (
           <div className="pt-6">
-            <p className="font-display text-2xl font-bold leading-snug">Didn’t get a word?</p>
-            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-ink/80">
+            <p className="font-display text-2xl font-semibold leading-snug">Didn’t get a word?</p>
+            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">
               Select it in the Dragon&apos;s reply, or click any{' '}
-              <span className="border-b-[3px] border-dotted border-marigold">underlined word</span>. Its meaning, its
+              <span className="border-b-2 border-dotted border-[#B77900]">underlined word</span>. Its meaning, its
               formula and what it means for your project will be written here.
             </p>
-            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-ink/80">
+            <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">
               You can also ask anything below. No question is too basic.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-ink/15">
+          <div className="divide-y divide-line">
             {notes.map((note) => (
               <NoteEntry
                 key={note.id}
@@ -150,7 +154,7 @@ function AskBox({
   const [value, setValue] = useState('')
   return (
     <form
-      className={`flex items-center gap-2 ${small ? 'mt-3' : 'border-t border-ink/15 bg-white p-3'}`}
+      className={`flex items-center gap-2 ${small ? 'mt-3' : 'border-t border-line p-3'}`}
       onSubmit={(e) => {
         e.preventDefault()
         if (!value.trim() || disabled) return
@@ -164,7 +168,7 @@ function AskBox({
         maxLength={500}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
-        className={`min-w-0 flex-1 rounded-xl border border-ink/35 bg-white px-3.5 text-base text-ink placeholder:text-ink/60 sm:text-[15px] ${
+        className={`min-w-0 flex-1 rounded-xl border border-[#8A919E] bg-white px-3.5 text-base text-ink placeholder:text-muted sm:text-[15px] ${
           small ? 'py-2' : 'py-2.5'
         }`}
       />
@@ -172,7 +176,7 @@ function AskBox({
         type="submit"
         aria-label="Ask"
         disabled={!value.trim() || disabled}
-        className="rounded-xl bg-ink p-3 text-white hover:bg-ink/85 disabled:bg-ink/15 disabled:text-ink/60"
+        className="rounded-xl bg-ink p-3 text-white hover:bg-[#33373F] disabled:bg-line disabled:text-muted"
       >
         <IconSend size={16} />
       </button>
@@ -195,10 +199,10 @@ function NoteEntry({
   return (
     <article className="py-4 first:pt-0">
       <button onClick={onToggle} aria-expanded={open} className="flex w-full items-start justify-between gap-3 text-left">
-        <h3 className="font-display text-[22px] font-bold leading-tight [overflow-wrap:anywhere]">
+        <h3 className="font-display text-xl font-semibold leading-tight [overflow-wrap:anywhere]">
           {note.answer?.title ?? (note.text.length > 90 ? `${note.text.slice(0, 90)}…` : note.text)}
         </h3>
-        <ChevronDown size={18} className={`mt-1.5 shrink-0 text-ink/60 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={18} className={`mt-1.5 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -206,7 +210,7 @@ function NoteEntry({
           <Answer note={note} onRetry={() => onRetry(note)} />
 
           {note.followUps.map((f) => (
-            <div key={f.id} className="mt-5 border-t border-dashed border-ink/20 pt-4">
+            <div key={f.id} className="mt-5 border-t border-dashed border-line pt-4">
               <p className="mb-2 text-[15px] font-semibold">{f.text}</p>
               <Answer note={f} onRetry={() => onRetry(f, note)} />
             </div>
@@ -220,7 +224,7 @@ function NoteEntry({
                     key={q}
                     disabled={busy}
                     onClick={() => onFollowUp(note, q)}
-                    className="rounded-lg border border-ink/35 px-3 py-2 text-[13px] font-semibold text-ink hover:border-ink hover:bg-white disabled:opacity-50"
+                    className="rounded-lg border border-[#8A919E] px-3 py-2 text-[13px] font-semibold text-ink hover:border-ink hover:bg-white disabled:opacity-50"
                   >
                     {q}
                   </button>
@@ -247,7 +251,7 @@ function Answer({ note, onRetry }: { note: Note; onRetry: () => void }) {
       <div role="status" className="space-y-2.5 py-1">
         <span className="sr-only">Writing the explanation</span>
         {['w-full', 'w-11/12', 'w-2/3'].map((w) => (
-          <div key={w} className={`h-3.5 animate-pulse rounded bg-ink/15 ${w}`} />
+          <div key={w} className={`h-3.5 animate-pulse rounded bg-line ${w}`} />
         ))}
       </div>
     )
@@ -270,14 +274,14 @@ function Answer({ note, onRetry }: { note: Note; onRetry: () => void }) {
 
       {a.formula && (
         <div className="border-l-[3px] border-marigold pl-4">
-          <p className="text-[13px] font-semibold text-ink/70">Formula</p>
+          <p className="text-[13px] font-semibold text-muted">Formula</p>
           <p className="mt-0.5 text-[17px] font-semibold leading-snug text-ink">{a.formula}</p>
           {a.formula_parts.length > 0 && (
             <dl className="mt-2 space-y-1 text-sm">
               {a.formula_parts.map((p) => (
                 <div key={p.name}>
                   <dt className="inline font-semibold">{p.name}: </dt>
-                  <dd className="inline text-ink/80">{p.meaning}</dd>
+                  <dd className="inline text-muted">{p.meaning}</dd>
                 </div>
               ))}
             </dl>
@@ -287,14 +291,14 @@ function Answer({ note, onRetry }: { note: Note; onRetry: () => void }) {
 
       {a.example && <Part title="Worked example">{a.example}</Part>}
       {a.for_you && (
-        <div className="rounded-xl bg-marigold/25 px-4 py-3">
+        <div className="rounded-xl bg-surface px-4 py-3">
           <Part title="In your project">{a.for_you}</Part>
         </div>
       )}
       {a.do_next && <Part title="Do this next">{a.do_next}</Part>}
       {a.watch_out && <Part title="Common mistake">{a.watch_out}</Part>}
       {a.source === 'glossary' && (
-        <p className="text-[13px] text-ink/70">
+        <p className="text-[13px] text-muted">
           General explanation from the built-in word list. The AI could not be reached, so this is not about your
           project.
         </p>
@@ -306,7 +310,7 @@ function Answer({ note, onRetry }: { note: Note; onRetry: () => void }) {
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <p className="text-[13px] font-semibold text-ink/70">{title}</p>
+      <p className="text-[13px] font-semibold text-muted">{title}</p>
       <p className="mt-0.5 whitespace-pre-line">{children}</p>
     </div>
   )
@@ -317,17 +321,17 @@ function Part({ title, children }: { title: string; children: React.ReactNode })
 // -----------------------------------------------------------------------------
 function EmptyPage({ title, body }: { title: string; body: string }) {
   return (
-    <div className="pl-10 pr-5 pt-10">
-      <p className="font-display text-2xl leading-snug">{title}</p>
-      <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-ink/80">{body}</p>
+    <div className="px-6 pt-10">
+      <p className="font-display text-2xl font-semibold leading-snug">{title}</p>
+      <p className="mt-3 max-w-sm text-[15px] leading-relaxed text-muted">{body}</p>
     </div>
   )
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-ink/15 pt-5 first:border-0 first:pt-0">
-      <h3 className="font-display text-xl font-bold">{title}</h3>
+    <section className="border-t border-line pt-5 first:border-0 first:pt-0">
+      <h3 className="font-display text-xl font-semibold">{title}</h3>
       <div className="mt-2.5">{children}</div>
     </section>
   )
@@ -344,13 +348,13 @@ function PlanPage({ plan, tests, onReport, busy }: NotebookProps) {
     )
   }
   return (
-    <div data-explainable className="min-h-0 flex-1 space-y-6 overflow-y-auto py-5 pl-10 pr-5 text-[15px] leading-relaxed text-ink">
+    <div data-explainable className="min-h-0 flex-1 space-y-6 overflow-y-auto py-5 px-6 text-[15px] leading-relaxed text-ink">
       {plan.question && (
         <Section title="Your next answer">
           <p className="font-semibold text-ink">{plan.question}</p>
           {plan.answer_tips.length > 0 && (
             <>
-              <p className="mt-2 text-ink/80">A strong answer includes:</p>
+              <p className="mt-2 text-muted">A strong answer includes:</p>
               <ul className="mt-1.5 list-disc space-y-1.5 pl-5 marker:text-ink">
                 {plan.answer_tips.map((tip) => (
                   <li key={tip}>{tip}</li>
@@ -363,7 +367,7 @@ function PlanPage({ plan, tests, onReport, busy }: NotebookProps) {
 
       {steps.length > 0 && (
         <Section title="Go and test this">
-          <p className="-mt-1 mb-4 text-ink/80">Come back and report what happened. Real results are how your score goes up.</p>
+          <p className="-mt-1 mb-4 text-muted">Come back and report what happened. Real results are how your score goes up.</p>
           <ol className="space-y-6">
             {steps.map((step) => (
               <Test key={step.task} step={step} busy={busy} onReport={onReport} />
@@ -405,7 +409,7 @@ function PlanPage({ plan, tests, onReport, busy }: NotebookProps) {
               </li>
             ))}
           </ul>
-          <p className="mt-2.5 text-sm text-ink/70">Suggested by AI. Check each one yourself before you quote it.</p>
+          <p className="mt-2.5 text-sm text-muted">Suggested by AI. Check each one yourself before you quote it.</p>
         </Section>
       )}
 
@@ -435,9 +439,9 @@ function Test({
           {step.done_when}
         </p>
       )}
-      {step.effort && <p className="mt-1 text-sm text-ink/70">{step.effort}</p>}
+      {step.effort && <p className="mt-1 text-sm text-muted">{step.effort}</p>}
       {!open ? (
-        <button onClick={() => setOpen(true)} className="mt-3 rounded-lg bg-marigold px-3.5 py-2 text-sm font-bold hover:bg-[#FFD35C]">
+        <button onClick={() => setOpen(true)} className="btn-secondary mt-3 !px-4 !py-2 !text-sm">
           I did this
         </button>
       ) : (
@@ -456,14 +460,14 @@ function Test({
               maxLength={2000}
               value={result}
               onChange={(e) => setResult(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-ink/35 bg-white px-3.5 py-2.5 text-base font-normal leading-relaxed sm:text-[15px]"
+              className="mt-1.5 w-full rounded-xl border border-[#8A919E] bg-white px-3.5 py-2.5 text-base font-normal leading-relaxed sm:text-[15px]"
             />
           </label>
           <div className="mt-2 flex gap-2">
-            <button type="submit" disabled={!result.trim() || busy} className="rounded-lg bg-ink px-3.5 py-2 text-sm font-bold text-white disabled:bg-ink/15 disabled:text-ink/60">
+            <button type="submit" disabled={!result.trim() || busy} className="rounded-lg bg-ink px-3.5 py-2 text-sm font-bold text-white disabled:bg-line disabled:text-muted">
               Tell the Dragons
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-ink/10">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-surface">
               Cancel
             </button>
           </div>
@@ -488,14 +492,14 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
     )
   }
   return (
-    <div data-explainable className="min-h-0 flex-1 space-y-6 overflow-y-auto py-5 pl-10 pr-5 text-[15px] leading-relaxed text-ink">
+    <div data-explainable className="min-h-0 flex-1 space-y-6 overflow-y-auto py-5 px-6 text-[15px] leading-relaxed text-ink">
       <div>
         <p className="flex items-baseline gap-2">
-          <span className="font-display text-7xl font-extrabold leading-none text-ink">{assessment.score}</span>
-          <span className="text-ink/70">out of 100</span>
+          <span className="font-display text-7xl font-bold leading-none text-ink">{assessment.score}</span>
+          <span className="text-muted">out of 100</span>
         </p>
         <p className="mt-2 text-lg font-semibold text-ink">{assessment.verdict}</p>
-        <p className="mt-1 text-sm text-ink/70">
+        <p className="mt-1 text-sm text-muted">
           {assessment.limit || `${assessment.judged} of 4 areas judged. Areas you have not discussed earn nothing.`}
         </p>
         {scores.length > 1 && (
@@ -508,20 +512,20 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
       {PILLARS.map(({ id, label, question }) => {
         const pillar = assessment.pillars[id]
         return (
-          <section key={id} className="border-t border-ink/15 pt-4">
+          <section key={id} className="border-t border-line pt-4">
             <div className="flex items-baseline justify-between gap-3">
-              <h3 className="font-display text-xl font-bold">{label}</h3>
+              <h3 className="font-display text-xl font-semibold">{label}</h3>
               <span className="font-semibold text-ink">{pillar.score === null ? '–' : `${pillar.score} / 10`}</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-ink/15" aria-hidden>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-line" aria-hidden>
               <div
                 className="h-full rounded-full bg-marigold transition-[width] duration-700"
                 style={{ width: `${(pillar.score ?? 0) * 10}%` }}
               />
             </div>
-            <p className="mt-2 text-sm font-semibold text-ink/80">{EVIDENCE_LABEL[pillar.evidence]}</p>
+            <p className="mt-2 text-sm font-semibold text-muted">{EVIDENCE_LABEL[pillar.evidence]}</p>
             <p className="mt-1">{pillar.score === null ? question : pillar.why}</p>
-            {pillar.proof && <p className="mt-1.5 text-sm text-ink/70">You said: “{pillar.proof}”</p>}
+            {pillar.proof && <p className="mt-1.5 text-sm text-muted">You said: “{pillar.proof}”</p>}
             {pillar.raise_it && (
               <p className="mt-1.5">
                 <span className="font-semibold">To raise it: </span>
@@ -532,8 +536,8 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
         )
       })}
 
-      <section className="border-t border-ink/15 pt-4">
-        <h3 className="font-display text-xl font-bold">Your numbers</h3>
+      <section className="border-t border-line pt-4">
+        <h3 className="font-display text-xl font-semibold">Your numbers</h3>
         {assessment.numbers.length === 0 ? (
           <p className="mt-2">Tell the Dragons your price and what one sale costs you. The arithmetic will appear here.</p>
         ) : (
@@ -543,13 +547,13 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
                 <div className="flex items-baseline justify-between gap-3">
                   <button
                     onClick={() => onTerm(n.label, `${n.label}: ${n.value} = ${n.working}. ${n.reading}`)}
-                    className="border-b-2 border-dotted border-marigold text-left font-semibold text-ink"
+                    className="border-b-2 border-dotted border-[#B77900] text-left font-semibold text-ink"
                   >
                     {n.label}
                   </button>
                   <span className={`text-right text-lg font-semibold ${TONE[n.tone]}`}>{n.value}</span>
                 </div>
-                <p className="mt-1 text-sm text-ink/70">= {n.working}</p>
+                <p className="mt-1 text-sm text-muted">= {n.working}</p>
                 <p className="mt-0.5">{n.reading}</p>
               </li>
             ))}

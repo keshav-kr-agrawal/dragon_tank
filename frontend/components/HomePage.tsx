@@ -3,11 +3,12 @@
 import React, { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ALL_DRAGON_PROFILES } from './dragonDialogues'
-import DragonFace, { dragonSkin, Mood } from './pitch/DragonFace'
+import { DragonAvatar, Mood } from './pitch/DragonFace'
 import { DRAGON_FOCUS, dragonById } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
 import { deletePitch, listPitches, pitchName } from './pitch/storage'
 import type { Session } from './pitch/types'
+import { Logo, SiteFooter } from './SiteShell'
 
 type EnterPitch = (options?: { id?: string; draft?: string }) => void
 
@@ -17,167 +18,40 @@ const count = (n: number) => n.toLocaleString('en-IN')
 export default function HomePage({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
   return (
     <div className="min-h-screen bg-white">
-      <Hero onEnterPitch={onEnterPitch} />
+      <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
+          <Logo />
+          <nav aria-label="Main" className="hidden gap-7 text-[15px] font-semibold text-muted md:flex">
+            <a href="#how" className="hover:text-ink">How it works</a>
+            <a href="#scoring" className="hover:text-ink">Scoring</a>
+            <a href="#calculator" className="hover:text-ink">Calculator</a>
+            <a href="#questions" className="hover:text-ink">Questions</a>
+          </nav>
+          <button onClick={() => onEnterPitch()} className="btn-primary !px-4 !py-2.5 !text-sm">Start pitching</button>
+        </div>
+      </header>
       <main>
+        <Hero onEnterPitch={onEnterPitch} />
         <SavedPitches onEnterPitch={onEnterPitch} />
-        <TryAWord />
+        <Dragons />
+        <HowItWorks />
         <Scoring />
         <Calculator onEnterPitch={onEnterPitch} />
-        <Dragons />
-        <section className="on-ink bg-ink px-5 py-20 text-center sm:py-24">
-          <h2 className="mx-auto max-w-3xl font-display text-4xl font-extrabold leading-tight text-white sm:text-6xl">
+        <Questions />
+        <section className="border-t border-line px-5 py-20 text-center">
+          <h2 className="mx-auto max-w-2xl font-display text-3xl font-semibold leading-tight sm:text-5xl">
             Better to hear it here than after a year of work.
           </h2>
-          <button onClick={() => onEnterPitch()} className="btn-marigold mt-8 !px-7 !py-4 !text-lg">Pitch my project</button>
+          <button onClick={() => onEnterPitch()} className="btn-primary mt-7 !px-7 !py-3.5 !text-base">Pitch my project</button>
         </section>
       </main>
-      <footer className="text-sm leading-relaxed text-ink/70">
-        <p className="mx-auto max-w-6xl px-5 py-10">
-          Dragon Tank is a learning tool for students. The Dragons are AI characters inspired by public business
-          personalities. They are not the real people, who have not taken part in or approved this site, and no real
-          investment is offered.
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }
 
 // -----------------------------------------------------------------------------
-// Hero: say something to the Dragons and watch their faces
-// -----------------------------------------------------------------------------
-const LINES: { say: string; mood: Mood; reply: string }[] = [
-  { say: 'Everyone in India will use this!', mood: 'hard', reply: 'Name one who has paid you.' },
-  { say: 'We interviewed 25 students.', mood: 'neutral', reply: 'Good start. Would any of them pay?' },
-  { say: '40 people paid. 22 paid again.', mood: 'pleased', reply: 'Now we’re listening.' }
-]
-
-function Hero({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
-  const [said, setSaid] = useState(0)
-  const line = LINES[said]
-  return (
-    <header className="overflow-hidden bg-marigold">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-        <p className="font-display text-2xl font-extrabold">Dragon Tank</p>
-        <nav aria-label="Main" className="hidden gap-7 text-[15px] font-semibold md:flex">
-          <a href="#scoring" className="hover:underline">Scoring</a>
-          <a href="#calculator" className="hover:underline">Calculator</a>
-          <a href="#dragons" className="hover:underline">The Dragons</a>
-        </nav>
-        <button onClick={() => onEnterPitch()} className="btn-ink !py-2.5">Start</button>
-      </div>
-
-      <div className="mx-auto max-w-6xl px-5 pt-8 text-center sm:pt-6">
-        <h1 className="font-display text-[2.75rem] font-extrabold leading-[0.98] sm:text-6xl">
-          Your friends say it’s a great idea. <span className="sm:block">Ask the Dragons.</span>
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed">
-          Pitch your college project. Find out what’s weak, understand every word they say, and know what to test this
-          week.
-        </p>
-        <button onClick={() => onEnterPitch()} className="btn-ink mt-5 !px-7 !py-3.5 !text-lg">Pitch my project</button>
-
-        <div className="mt-7">
-          <p className="text-[15px] font-semibold">Or warm up. Tell them:</p>
-          <div role="group" aria-label="Say something to the Dragons" className="mt-3 flex flex-wrap justify-center gap-2">
-            {LINES.map((l, i) => (
-              <button
-                key={l.say}
-                aria-pressed={said === i}
-                onClick={() => setSaid(i)}
-                className={`rounded-full px-4 py-2.5 text-[15px] font-semibold transition-colors ${
-                  said === i ? 'bg-ink text-white' : 'bg-white/60 hover:bg-white'
-                }`}
-              >
-                “{l.say}”
-              </button>
-            ))}
-          </div>
-          <p aria-live="polite" className="mt-4 inline-block rounded-2xl bg-white px-5 py-2.5 font-display text-xl font-bold sm:text-2xl">
-            {line.reply}
-          </p>
-        </div>
-      </div>
-
-      {/* Six Dragons leaning over the edge of the table */}
-      <div className="mx-auto mt-3 flex max-w-6xl justify-center px-2 sm:px-6">
-        {ALL_DRAGON_PROFILES.map(({ id }, i) => (
-          <div key={id} className={`relative w-1/6 ${i % 2 ? 'translate-y-[8%]' : ''}`}>
-            <DragonFace id={id} mood={line.mood} size="100%" className="block scale-110" />
-          </div>
-        ))}
-      </div>
-      <div className="relative z-10 bg-ink">
-        <div aria-hidden className="mx-auto flex max-w-6xl justify-center px-2 sm:px-6">
-          {ALL_DRAGON_PROFILES.map(({ id }) => (
-            <div key={id} className="flex w-1/6 justify-between px-[1%]">
-              {[0, 1].map((hand) => (
-                <span key={hand} className="flex -translate-y-1/3 gap-[2px]">
-                  {[0, 1, 2].map((finger) => (
-                    <span key={finger} className="h-4 w-[clamp(5px,0.9vw,13px)] rounded-full sm:h-8" style={{ background: dragonSkin(id) }} />
-                  ))}
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-        <ol className="mx-auto grid max-w-6xl gap-x-10 gap-y-7 px-5 pb-14 pt-8 text-base leading-relaxed text-lilac sm:grid-cols-3 sm:pb-16">
-          <li><strong className="block font-display text-2xl font-bold text-white">Get grilled</strong> One Dragon at a time finds the weakest part of your project and asks about it.</li>
-          <li><strong className="block font-display text-2xl font-bold text-white">Go and test it</strong> Leave with small tests for this week. Come back with the result and your score moves.</li>
-          <li><strong className="block font-display text-2xl font-bold text-white">Face the vote</strong> Six Dragons say in or out, and why. Share the verdict or save the report.</li>
-        </ol>
-      </div>
-    </header>
-  )
-}
-
-function SavedPitches({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
-  const [pitches, setPitches] = useState<Session[]>([])
-  const [deleting, setDeleting] = useState<string | null>(null)
-  useEffect(() => setPitches(listPitches()), [])
-  if (!pitches.length) return null
-  return (
-    <section className="mx-auto max-w-6xl px-5 pt-16">
-      <h2 className="font-display text-4xl font-extrabold">Your pitches</h2>
-      <p className="mt-2 text-base text-ink/70">Saved on this device only.</p>
-      <ul className="mt-5 divide-y divide-ink/15 border-y border-ink/15">
-        {pitches.map((p) => (
-          <li key={p.id} className="flex items-center gap-3 py-2">
-            <button onClick={() => onEnterPitch({ id: p.id })} className="flex min-w-0 flex-1 items-center gap-4 rounded-xl py-2.5 text-left hover:bg-marigold/20 sm:px-3">
-              <span className="w-14 shrink-0 text-center font-display text-4xl font-extrabold">{p.assessment?.score ?? '–'}</span>
-              <span className="min-w-0">
-                <span className="block truncate text-lg font-semibold">{pitchName(p)}</span>
-                <span className="block text-[15px] text-ink/70">
-                  {p.scores.length > 1 ? `Went from ${p.scores[0]} to ${p.scores[p.scores.length - 1]}. ` : ''}Continue
-                </span>
-              </span>
-            </button>
-            {deleting === p.id ? (
-              <span className="flex shrink-0 gap-1 text-sm font-semibold">
-                <button
-                  onClick={() => {
-                    deletePitch(p.id)
-                    setPitches(listPitches())
-                  }}
-                  className="rounded-lg bg-red-700 px-3 py-2.5 text-white"
-                >
-                  Delete
-                </button>
-                <button onClick={() => setDeleting(null)} className="rounded-lg px-3 py-2.5 hover:bg-ink/10">Keep</button>
-              </span>
-            ) : (
-              <button onClick={() => setDeleting(p.id)} aria-label={`Delete ${pitchName(p)}`} className="shrink-0 rounded-lg p-3 text-ink/60 hover:bg-ink/10 hover:text-ink">
-                <Trash2 size={18} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-// -----------------------------------------------------------------------------
-// A working sample of the notebook
+// Hero: the product itself, working
 // -----------------------------------------------------------------------------
 const WORDS: Record<string, { title: string; meaning: string; formula: string; project: string }> = {
   CAC: {
@@ -200,38 +74,53 @@ const WORDS: Record<string, { title: string; meaning: string; formula: string; p
   }
 }
 
-function TryAWord() {
+function Hero({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
   const [word, setWord] = useState('CAC')
   const note = WORDS[word]
   return (
-    <section className="mx-auto max-w-6xl px-5 py-16 sm:py-24">
-      <h2 className="max-w-3xl font-display text-4xl font-extrabold leading-tight sm:text-5xl">Didn’t get a word? Tap it.</h2>
-      <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ink/80">
-        Every reply works like this one. Tap an underlined word, or select any words, and the notebook explains them
-        with your own numbers. In English or Hinglish.
-      </p>
-      <div className="mt-8 grid overflow-hidden rounded-3xl ring-1 ring-ink/15 md:grid-cols-2">
-        <div className="on-ink flex gap-4 bg-ink p-6 text-[#EFE9FB] sm:p-9">
-          <DragonFace id="roaster" mood="hard" size={64} className="shrink-0" />
-          <div className="text-lg leading-relaxed">
-            <p>
-              <ExplainableText
-                text="Your margin is fine. Your CAC is not. You pay ₹100 to win a student who leaves you ₹42 an order, and your retention is weak, so most never pay it back."
-                terms={Object.keys(WORDS)}
-                onTerm={(t) => setWord(t in WORDS ? t : 'CAC')}
-              />
-            </p>
-            <p className="mt-4 font-display text-2xl font-bold leading-snug text-white">Why did 120 students order only once?</p>
+    <section className="border-b border-line bg-surface">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-14 lg:grid-cols-[1fr_1.08fr] lg:gap-14 lg:py-20">
+        <div>
+          <h1 className="font-display text-[2.6rem] font-bold leading-[1.04] sm:text-6xl">
+            Your friends say it’s a great idea. Ask the Dragons.
+          </h1>
+          <p className="mt-5 max-w-lg text-lg leading-relaxed text-muted">
+            Pitch your college project to six AI investors. Find out what is weak, understand every business word, and
+            leave with tests you can run this week.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <button onClick={() => onEnterPitch()} className="btn-primary !px-6 !py-3.5 !text-base">Pitch my project</button>
+            <a href="#scoring" className="btn-secondary !px-6 !py-3.5 !text-base">How scoring works</a>
           </div>
+          <p className="mt-4 text-sm text-muted">No account needed.</p>
         </div>
-        <div aria-live="polite" className="notebook-page py-6 pl-12 pr-6 text-base leading-relaxed sm:min-h-[21rem] sm:py-9 sm:pr-9">
-          <p className="font-display text-2xl font-bold">{note.title}</p>
-          <p className="mt-2">{note.meaning}</p>
-          <p className="mt-5 text-sm font-semibold text-ink/70">Formula</p>
-          <p className="font-semibold">{note.formula}</p>
-          <div className="mt-5 rounded-xl bg-marigold/25 px-4 py-3">
-            <p className="text-sm font-semibold text-ink/70">In this project</p>
-            <p>{note.project}</p>
+
+        <div role="group" aria-label="Example of a reply" className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_12px_40px_-16px_rgba(23,25,30,0.18)]">
+          <div className="space-y-5 p-5 text-[15px] leading-relaxed sm:p-6">
+            <p className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-[#ECEEF2] px-4 py-2.5">
+              We sold snacks to 210 hostel students last month at ₹120 an order.
+            </p>
+            <div className="flex gap-3">
+              <DragonAvatar id="roaster" mood="hard" />
+              <div>
+                <p className="font-semibold">Ashneer Grover <span className="font-normal text-muted">AI character</span></p>
+                <p className="mt-0.5">
+                  <ExplainableText
+                    text="Your margin is fine. Your CAC is not. You pay ₹100 to win a student who leaves you ₹42 an order, and your retention is weak."
+                    terms={Object.keys(WORDS)}
+                    onTerm={(t) => t in WORDS && setWord(t)}
+                  />
+                </p>
+                <p className="mt-2 font-display text-lg font-semibold leading-snug">Why did 120 students order only once?</p>
+              </div>
+            </div>
+          </div>
+          <div aria-live="polite" className="border-t border-line p-5 text-[15px] leading-relaxed sm:min-h-[15.5rem] sm:p-6">
+            <p className="text-sm text-muted">Tap an underlined word. This note explains it.</p>
+            <p className="mt-2 font-display text-lg font-semibold">{note.title}</p>
+            <p className="mt-0.5">{note.meaning}</p>
+            <p className="mt-3 border-l-[3px] border-marigold pl-3 font-semibold">{note.formula}</p>
+            <p className="mt-3"><span className="text-muted">In this project: </span>{note.project}</p>
           </div>
         </div>
       </div>
@@ -239,37 +128,48 @@ function TryAWord() {
   )
 }
 
-const EVIDENCE: { points: number; mood: Mood; title: string; body: string }[] = [
-  { points: 4, mood: 'hard', title: 'Only your word', body: '“Students will love this.”' },
-  { points: 6, mood: 'thinking', title: 'Early proof', body: '“We interviewed 25 students and built a rough version.”' },
-  { points: 8, mood: 'neutral', title: 'Tested for real', body: '“80 students used it for a month.”' },
-  { points: 10, mood: 'pleased', title: 'Proven', body: '“40 people paid, and 22 paid again.”' }
-]
-
-function Scoring() {
+function SavedPitches({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
+  const [pitches, setPitches] = useState<Session[]>([])
+  const [deleting, setDeleting] = useState<string | null>(null)
+  useEffect(() => setPitches(listPitches()), [])
+  if (!pitches.length) return null
   return (
-    <section id="scoring" className="scroll-mt-4 bg-[#F1ECFA]">
-      <div className="mx-auto max-w-6xl px-5 py-16 sm:py-24">
-        <h2 className="max-w-3xl font-display text-4xl font-extrabold leading-tight sm:text-5xl">You can’t talk your way to a high score</h2>
-        <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ink/80">
-          You start at zero. Four things are scored out of 10: real need, money, whether you can build it, and whether
-          it can grow. Your proof sets the limit for each.
-        </p>
-        <ol className="mt-10 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-          {EVIDENCE.map((e) => (
-            <li key={e.title} className="flex items-start gap-4 lg:block">
-              <DragonFace id="strategist" mood={e.mood} size={88} className="shrink-0" />
-              <div>
-                <p className="font-display text-5xl font-extrabold leading-none lg:mt-4">
-                  {e.points}<span className="ml-1.5 font-sans text-base font-semibold tracking-normal">at most</span>
-                </p>
-                <p className="mt-2 text-lg font-bold">{e.title}</p>
-                <p className="text-base leading-relaxed text-ink/80">{e.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
+    <section className="mx-auto max-w-6xl px-5 pt-14">
+      <h2 className="font-display text-2xl font-semibold sm:text-3xl">Your pitches</h2>
+      <p className="mt-2 text-base text-muted">Saved on this device only.</p>
+      <ul className="mt-5 divide-y divide-line border-y border-line">
+        {pitches.map((p) => (
+          <li key={p.id} className="flex items-center gap-3 py-2">
+            <button onClick={() => onEnterPitch({ id: p.id })} className="flex min-w-0 flex-1 items-center gap-4 rounded-xl py-2.5 text-left hover:bg-surface sm:px-3">
+              <span className="w-14 shrink-0 text-center font-display text-4xl font-bold">{p.assessment?.score ?? '–'}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-lg font-semibold">{pitchName(p)}</span>
+                <span className="block text-[15px] text-muted">
+                  {p.scores.length > 1 ? `Went from ${p.scores[0]} to ${p.scores[p.scores.length - 1]}. ` : ''}Continue
+                </span>
+              </span>
+            </button>
+            {deleting === p.id ? (
+              <span className="flex shrink-0 gap-1 text-sm font-semibold">
+                <button
+                  onClick={() => {
+                    deletePitch(p.id)
+                    setPitches(listPitches())
+                  }}
+                  className="rounded-lg bg-red-700 px-3 py-2.5 text-white"
+                >
+                  Delete
+                </button>
+                <button onClick={() => setDeleting(null)} className="rounded-lg px-3 py-2.5 hover:bg-surface">Keep</button>
+              </span>
+            ) : (
+              <button onClick={() => setDeleting(p.id)} aria-label={`Delete ${pitchName(p)}`} className="shrink-0 rounded-lg p-3 text-muted hover:bg-surface hover:text-ink">
+                <Trash2 size={18} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -301,9 +201,9 @@ function Calculator({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
   const draft = `What we are building: \nWho has the problem: \nOur numbers: we charge ₹${price} per sale, one sale costs us ₹${cost}, fixed costs are ₹${fixed} a month, and we expect to sell ${sales} a month (this is our estimate).\nProof so far: `
 
   return (
-    <section id="calculator" className="mx-auto max-w-6xl scroll-mt-4 px-5 py-16 sm:py-24">
-      <h2 className="font-display text-4xl font-extrabold leading-tight sm:text-5xl">Does one sale make money?</h2>
-      <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ink/80">
+    <section id="calculator" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-16 sm:py-20">
+      <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">Does one sale make money?</h2>
+      <p className="mt-3 max-w-2xl text-base sm:text-lg leading-relaxed text-muted">
         If one sale loses money, a thousand sales lose more. Slide until it looks like your project.
       </p>
       <div className="mt-10 grid gap-12 lg:grid-cols-2 lg:gap-16">
@@ -316,7 +216,7 @@ function Calculator({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
 
         <div>
           <p className="text-base font-semibold">Where {rupees(price)} goes</p>
-          <div aria-hidden className="mt-2 flex h-20 overflow-hidden rounded-2xl bg-ink font-display text-xl font-bold">
+          <div aria-hidden className="mt-2 flex h-16 overflow-hidden rounded-xl bg-ink font-display text-lg font-semibold">
             <div className={`flex min-w-0 items-center overflow-hidden whitespace-nowrap px-4 text-white transition-[width] duration-200 ${profit < 0 ? 'bg-red-700' : ''}`} style={{ width: `${Math.min(100, (cost / price) * 100)}%` }}>
               {cost / price > 0.25 && `${rupees(cost)} cost`}
             </div>
@@ -330,10 +230,10 @@ function Calculator({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
             <Result label="Each month" value={rupees(monthly)} bad={monthly < 0} />
           </dl>
           <div className="mt-7 flex min-h-[8rem] items-start gap-4">
-            <DragonFace id="roaster" mood={mood} size={76} className="shrink-0" />
-            <p aria-live="polite" className="pt-1 text-lg leading-relaxed">{reading}</p>
+            <DragonAvatar id="roaster" mood={mood} size={56} />
+            <p aria-live="polite" className="pt-1 text-base sm:text-lg leading-relaxed">{reading}</p>
           </div>
-          <button onClick={() => onEnterPitch({ draft })} className="btn-ink mt-3">Pitch with these numbers</button>
+          <button onClick={() => onEnterPitch({ draft })} className="btn-primary mt-3">Pitch with these numbers</button>
         </div>
       </div>
     </section>
@@ -358,7 +258,7 @@ function Slider({
         <span className="text-base font-semibold">{label}</span>
         <span className="font-display text-2xl font-bold tabular-nums">{display}</span>
       </span>
-      {hint && <span className="block text-sm text-ink/70">{hint}</span>}
+      {hint && <span className="block text-sm text-muted">{hint}</span>}
       <input
         type="range"
         min={min}
@@ -376,7 +276,7 @@ function Slider({
 function Result({ label, value, bad }: { label: string; value: string; bad: boolean }) {
   return (
     <div>
-      <dt className="text-sm text-ink/70">{label}</dt>
+      <dt className="text-sm text-muted">{label}</dt>
       <dd className={`font-display text-xl font-bold tabular-nums sm:text-2xl ${bad ? 'text-red-700' : 'text-green-800'}`}>{value}</dd>
     </div>
   )
@@ -384,20 +284,112 @@ function Result({ label, value, bad }: { label: string; value: string; bad: bool
 
 function Dragons() {
   return (
-    <section id="dragons" className="scroll-mt-4 bg-marigold">
-      <div className="mx-auto max-w-6xl px-5 py-16 sm:py-24">
-        <h2 className="font-display text-4xl font-extrabold sm:text-5xl">Who you’ll face</h2>
-        <ul className="mt-9 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-          {ALL_DRAGON_PROFILES.map(({ id }) => (
-            <li key={id} className="flex items-center gap-4">
-              <DragonFace id={id} size={96} className="shrink-0" />
-              <div>
-                <p className="font-display text-2xl font-bold leading-tight">{dragonById(id).name}</p>
-                <p className="mt-1 text-base leading-snug">{DRAGON_FOCUS[id].asks}</p>
+    <section className="mx-auto max-w-6xl px-5 py-14 sm:py-16">
+      <h2 className="font-display text-2xl font-semibold sm:text-3xl">Six Dragons. Each tests something different.</h2>
+      <ul className="mt-7 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {ALL_DRAGON_PROFILES.map(({ id }) => (
+          <li key={id} className="flex items-center gap-4">
+            <DragonAvatar id={id} size={60} />
+            <div>
+              <p className="font-semibold">{dragonById(id).name} <span className="font-normal text-muted">on {DRAGON_FOCUS[id].tests.toLowerCase()}</span></p>
+              <p className="mt-0.5 text-[15px] leading-snug text-muted">{DRAGON_FOCUS[id].asks}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+const STEPS = [
+  { title: 'Pitch and get questioned', body: 'Type, speak, or answer five short questions. One Dragon at a time goes for the weakest point.' },
+  { title: 'Test it in the real world', body: 'You get small tests with a clear pass or fail number. Do one, report what happened, and your score moves.' },
+  { title: 'Walk into the room ready', body: 'Hear the final vote. Leave with a PDF report, a one-minute script, a slide outline and the questions a jury will ask.' }
+]
+
+function HowItWorks() {
+  return (
+    <section id="how" className="scroll-mt-16 border-t border-line">
+      <div className="mx-auto max-w-6xl px-5 py-16 sm:py-20">
+        <h2 className="max-w-2xl font-display text-3xl font-semibold leading-tight sm:text-4xl">From an idea to something you can defend</h2>
+        <ol className="mt-9 grid gap-x-12 gap-y-8 md:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="border-t-2 border-ink pt-4">
+              <p className="font-display text-xl font-semibold">{i + 1}. {s.title}</p>
+              <p className="mt-2 text-base leading-relaxed text-muted">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+const EVIDENCE: { points: number; title: string; body: string }[] = [
+  { points: 4, title: 'Only your word', body: '“Students will love this.”' },
+  { points: 6, title: 'Early proof', body: '“We interviewed 25 students and built a rough version.”' },
+  { points: 8, title: 'Tested for real', body: '“80 students used it for a month.”' },
+  { points: 10, title: 'Proven', body: '“40 people paid, and 22 paid again.”' }
+]
+
+function Scoring() {
+  return (
+    <section id="scoring" className="scroll-mt-16 border-y border-line bg-surface">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+        <div>
+          <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">You can’t talk your way to a high score</h2>
+          <p className="mt-4 text-base leading-relaxed text-muted sm:text-lg">
+            You start at zero. Real need, money, whether you can build it and whether it can grow are each scored out of
+            10. Your proof sets the limit.
+          </p>
+          <p className="mt-3 text-base leading-relaxed text-muted sm:text-lg">
+            The limits and the arithmetic are fixed rules. The AI cannot be charmed past them.
+          </p>
+        </div>
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-white px-5 sm:px-7">
+          {EVIDENCE.map((e) => (
+            <li key={e.title} className="py-5">
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="text-lg font-semibold">{e.title}</p>
+                <p className="shrink-0 text-muted">up to <span className="font-display text-2xl font-bold text-ink">{e.points}</span> / 10</p>
+              </div>
+              <p className="mt-0.5 text-muted">{e.body}</p>
+              <div aria-hidden className="mt-3 h-1.5 rounded-full bg-line">
+                <div className="h-full rounded-full bg-marigold" style={{ width: `${e.points * 10}%` }} />
               </div>
             </li>
           ))}
         </ul>
+      </div>
+    </section>
+  )
+}
+
+const FAQ = [
+  { q: 'Are these the real people?', a: 'No. They are AI characters inspired by public business personalities. The real people have not taken part in or approved this site.' },
+  { q: 'Can I get real investment here?', a: 'No. This is practice. The report and the script are meant for your class, a hackathon, an incubator or a real investor later.' },
+  { q: 'I only have an idea. Is it too early?', a: 'No, but expect a low score. You will learn what to test first, usually in a week and for very little money.' },
+  { q: 'What if I don’t know the business words?', a: 'Tap or select any words in a reply to get the meaning, the formula and what it means for your project, in English or Hinglish.' },
+  { q: 'Who can see my pitch?', a: 'Your pitches are saved in your browser, and the text is sent to an AI provider to write the replies. The privacy page says exactly what is kept.' },
+  { q: 'Can the AI be wrong?', a: 'Yes. Check facts about laws, prices and competitors yourself before you rely on them.' }
+]
+
+function Questions() {
+  return (
+    <section id="questions" className="scroll-mt-16 border-t border-line">
+      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-16 sm:py-20 lg:grid-cols-[1fr_1.4fr] lg:gap-16">
+        <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">Questions students ask</h2>
+        <div className="divide-y divide-line border-y border-line">
+          {FAQ.map(({ q, a }) => (
+            <details key={q} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+                {q}
+                <span aria-hidden className="text-2xl font-normal text-muted transition-transform group-open:rotate-45">+</span>
+              </summary>
+              <p className="max-w-xl pb-5 text-base leading-relaxed text-muted">{a}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </section>
   )

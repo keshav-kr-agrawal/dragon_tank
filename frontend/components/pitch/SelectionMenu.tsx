@@ -77,7 +77,7 @@ export default function SelectionMenu({
       {ACTIONS.map((action) => (
         <button
           key={action.mode}
-          className="flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-semibold hover:bg-marigold/40"
+          className="flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-semibold hover:bg-surface"
           onClick={() => {
             onPick(picked.text, picked.context, action.mode)
             window.getSelection()?.removeAllRanges()

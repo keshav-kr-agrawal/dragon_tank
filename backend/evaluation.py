@@ -285,3 +285,52 @@ def build_explanation(raw: Any, term: str) -> Dict[str, Any]:
         "watch_out": _text(raw.get("watch_out"), 400),
         "source": "ai",
     }
+
+
+UNITS = {"lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "crore": 1e7, "crores": 1e7, "k": 1e3, "thousand": 1e3}
+NUMBER = re.compile(r"(₹\s*)?(\d[\d,]*(?:\.\d+)?)(?:\s*(lakhs?|lac|crores?|k|thousand|%)(?!\w))?", re.IGNORECASE)
+
+
+def _numbers_in(text: str) -> List[tuple]:
+    """(as written, value, whether it is clearly an amount) for every number in the text."""
+    found = []
+    for match in NUMBER.finditer(text):
+        rupee, digits, unit = match.groups()
+        value = float(digits.replace(",", "")) * UNITS.get((unit or "").lower(), 1)
+        found.append((match.group(0).strip().rstrip(","), value, bool(rupee or unit)))
+    return found
+
+
+def unknown_numbers(text: str, project: Dict[str, Any], founder_text: str) -> List[str]:
+    """Numbers in an AI text that the founder never gave and that do not follow from the founder's numbers."""
+    known = {value for _, value, _ in _numbers_in(founder_text)}
+    known |= {float(v) for v in project.values() if isinstance(v, (int, float))}
+    if "price_inr" in project and "unit_cost_inr" in project:
+        known.add(project["price_inr"] - project["unit_cost_inr"])
+    for check in number_checks(project):
+        known |= {value for _, value, _ in _numbers_in(f"{check['value']} {check['working']}")}
+    unknown = [
+        written for written, value, amount in _numbers_in(text)
+        if (amount or value > 10) and not any(abs(value - k) <= 0.015 * max(k, 1) for k in known)
+    ]
+    return list(dict.fromkeys(unknown))[:8]
+
+
+def build_kit(raw: Any, project: Any, founder_text: str) -> Dict[str, Any]:
+    raw, project = _dict(raw), merge_project({}, project)
+    script = [{"part": _text(p.get("part"), 40), "text": _text(p.get("text"), 900)}
+              for p in map(_dict, _list(raw.get("script"))) if _text(p.get("text"))][:7]
+    slides = [{"title": _text(s.get("title"), 160), "points": [_text(p, 240) for p in _list(s.get("points")) if _text(p)][:4],
+               "show": _text(s.get("show"), 200)}
+              for s in map(_dict, _list(raw.get("slides"))) if _text(s.get("title"))][:10]
+    if not script or not slides:
+        raise ValueError("AI answer had no script or slides")
+    questions = [{"question": _text(q.get("question"), 300), "prepare": _text(q.get("prepare"), 400)}
+                 for q in map(_dict, _list(raw.get("hard_questions"))) if _text(q.get("question"))][:3]
+    written = "\n".join([p["text"] for p in script] + [t for s in slides for t in [s["title"], *s["points"]]])
+    return {
+        "script": script,
+        "slides": slides,
+        "hard_questions": questions,
+        "check_numbers": unknown_numbers(written, project, founder_text),
+    }

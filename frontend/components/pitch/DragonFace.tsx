@@ -32,17 +32,15 @@ const FINS = {
 }
 
 const LOOKS: Record<string, Look> = {
-  roaster: { skin: '#FF7331', shade: '#DB4D12', belly: '#FFD9A8', horn: '#FFF1D6', horns: HORNS.spear, fin: FINS.spiky, extra: 'scar' },
-  marketing: { skin: '#3BA2FF', shade: '#1673D1', belly: '#D3ECFF', horn: '#FFE28A', horns: HORNS.stub, fin: FINS.round, extra: 'headphones' },
-  tech: { skin: '#36C27B', shade: '#158A50', belly: '#D9F7DE', horn: '#FFF1D6', horns: HORNS.bolt, fin: FINS.leaf, extra: 'glasses' },
-  operator: { skin: '#A66BFF', shade: '#7538D6', belly: '#EBDDFF', horn: '#FFE28A', horns: HORNS.curl, fin: FINS.leaf, extra: 'earrings' },
+  roaster: { skin: '#E8672F', shade: '#B94516', belly: '#FFD9A8', horn: '#CDAE7C', horns: HORNS.spear, fin: FINS.spiky, extra: 'scar' },
+  marketing: { skin: '#4A94DB', shade: '#2468A8', belly: '#D3ECFF', horn: '#D8A93F', horns: HORNS.stub, fin: FINS.round, extra: 'headphones' },
+  tech: { skin: '#45AD78', shade: '#22774B', belly: '#D9F7DE', horn: '#CDAE7C', horns: HORNS.bolt, fin: FINS.leaf, extra: 'glasses' },
+  operator: { skin: '#7C8DA3', shade: '#52637A', belly: '#E3E9F0', horn: '#D8A93F', horns: HORNS.curl, fin: FINS.leaf, extra: 'earrings' },
   strategist: { skin: '#EFE4CB', shade: '#C2AE84', belly: '#FFFBF0', horn: '#8C6F4A', horns: HORNS.elder, fin: FINS.spiky, extra: 'beard' },
-  d2c: { skin: '#FF5C93', shade: '#CF2A67', belly: '#FFDCE7', horn: '#FFF1D6', horns: HORNS.swept, fin: FINS.round, extra: 'lashes' }
+  d2c: { skin: '#DE6488', shade: '#AE3A5F', belly: '#FFDCE7', horn: '#CDAE7C', horns: HORNS.swept, fin: FINS.round, extra: 'lashes' }
 }
 
-export const dragonSkin = (id: string) => (LOOKS[id] ?? LOOKS.roaster).skin
-
-const INK = '#1E1433'
+const INK = '#17191E'
 
 // Upper eyelid for the right eye: how far it drops, and which way it tilts
 const LIDS: Record<Mood, string> = {
@@ -137,6 +135,18 @@ export default function DragonFace({
   )
 }
 
+/** The face on a quiet round tile */
+export function DragonAvatar({ id, mood, size = 44, ring }: { id: string; mood?: Mood; size?: number; ring?: boolean }) {
+  return (
+    <span
+      className={`grid shrink-0 place-items-center rounded-full bg-[#ECEEF2] ${ring ? 'ring-2 ring-ink ring-offset-2' : ''}`}
+      style={{ width: size, height: size }}
+    >
+      <DragonFace id={id} mood={mood} size={Math.round(size * 0.8)} />
+    </span>
+  )
+}
+
 function Extra({ kind, shade }: { kind?: Look['extra']; shade: string }) {
   switch (kind) {
     case 'glasses':
@@ -150,16 +160,16 @@ function Extra({ kind, shade }: { kind?: Look['extra']; shade: string }) {
     case 'headphones':
       return (
         <g>
-          <path d="M21 56 C17 8 103 8 99 56" fill="none" stroke="#FF4D4D" strokeWidth="6" strokeLinecap="round" />
+          <path d="M21 56 C17 8 103 8 99 56" fill="none" stroke="#D9433B" strokeWidth="6" strokeLinecap="round" />
           <Mirror>
-            <rect x="91" y="46" width="15" height="27" rx="7.5" fill="#FF4D4D" stroke={INK} strokeWidth="3" />
+            <rect x="91" y="46" width="15" height="27" rx="7.5" fill="#D9433B" stroke={INK} strokeWidth="3" />
           </Mirror>
         </g>
       )
     case 'earrings':
       return (
         <Mirror>
-          <circle cx="98" cy="81" r="5" fill="#FFC321" stroke={INK} strokeWidth="2" />
+          <circle cx="98" cy="81" r="5" fill="#F5B41C" stroke={INK} strokeWidth="2" />
         </Mirror>
       )
     case 'beard':

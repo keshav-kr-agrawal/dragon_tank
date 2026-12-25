@@ -3,8 +3,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, NotebookPen, Plus, X } from 'lucide-react'
 import { IconMic, IconSend } from './IshaanIcons'
-import { askExplain, sendPitch } from './pitch/api'
-import DragonFace, { Mood } from './pitch/DragonFace'
+import { askExplain, askKit, sendPitch } from './pitch/api'
+import { DragonAvatar, Mood } from './pitch/DragonFace'
 import DragonPanel from './pitch/DragonPanel'
 import { dragonById, firstName } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
@@ -77,6 +77,8 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   const [notebookOpen, setNotebookOpen] = useState(false) // only matters on small screens
   const [openNoteId, setOpenNoteId] = useState<string | null>(null)
   const [hinglish, setHinglish] = useState(false)
+  const [kitStatus, setKitStatus] = useState<'idle' | 'loading'>('idle')
+  const [kitError, setKitError] = useState('')
 
   const floorRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -285,32 +287,44 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
     void fetchNote(note, parent)
   }
 
-  const composerNote = speech.error || ''
+  const makeKit = async () => {
+    const run = generation.current
+    setKitStatus('loading')
+    setKitError('')
+    try {
+      const kit = await askKit(session)
+      if (run === generation.current) setSession((s) => ({ ...s, kit, kitTurn: session.scores.length }))
+    } catch (e) {
+      setKitError((e as Error).message)
+    } finally {
+      setKitStatus('idle')
+    }
+  }
 
   return (
     <>
       <PrintReport session={session} />
-      <div className="pitch-room flex h-[100dvh] flex-col overflow-hidden bg-ink text-[#EFE9FB] print:hidden">
-        <header className="on-ink flex items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-5">
-          <button onClick={onBackToHome} aria-label="Back to home" className="rounded-xl p-2.5 hover:bg-white/10">
+      <div className="pitch-room flex h-[100dvh] flex-col overflow-hidden bg-white text-ink print:hidden">
+        <header className="flex items-center gap-1.5 border-b border-line px-2 py-2 sm:gap-2 sm:px-5">
+          <button onClick={onBackToHome} aria-label="Back to home" className="rounded-xl p-2.5 hover:bg-surface">
             <ArrowLeft size={18} />
           </button>
-          <h1 className={`font-display text-2xl font-extrabold text-white ${assessment ? 'sr-only sm:not-sr-only' : ''}`}>
+          <h1 className={`font-display text-xl font-bold ${assessment ? 'sr-only sm:not-sr-only' : ''}`}>
             Dragon Tank
           </h1>
           {assessment && (
             <button
               onClick={() => openNotebook('score')}
               aria-label={`Your score is ${assessment.score} out of 100. See why`}
-              className="flex items-baseline gap-1 rounded-xl px-2.5 py-1 hover:bg-white/10 sm:ml-2"
+              className="flex items-baseline gap-1 rounded-xl px-2.5 py-1 hover:bg-surface sm:ml-2"
             >
-              <span className="font-display text-2xl font-extrabold text-marigold">{assessment.score}</span>
-              <span className="text-sm text-lilac">/ 100</span>
+              <span className="font-display text-2xl font-bold">{assessment.score}</span>
+              <span className="text-sm text-muted">/ 100</span>
             </button>
           )}
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
             {hasPitched && (
-              <button onClick={onNewPitch} aria-label="Start a new pitch. This one stays saved" className="flex items-center gap-1.5 rounded-xl p-2.5 text-sm font-semibold hover:bg-white/10">
+              <button onClick={onNewPitch} aria-label="Start a new pitch. This one stays saved" className="flex items-center gap-1.5 rounded-xl p-2.5 text-sm font-semibold hover:bg-surface">
                 <Plus size={18} />
                 <span className="hidden md:inline">New pitch</span>
               </button>
@@ -319,18 +333,18 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               onClick={() => pitch('', { final: true })}
               disabled={!hasPitched || !!waiting}
               title={hasPitched ? 'All six Dragons vote: in or out' : 'Pitch first'}
-              className="btn-marigold !px-3.5 !py-2.5 !text-sm"
+              className="btn-primary !px-3.5 !py-2.5 !text-sm"
             >
               Final verdict
             </button>
-            <button onClick={() => setNotebookOpen(true)} aria-label="Open notebook" className="rounded-xl p-2.5 hover:bg-white/10 lg:hidden">
+            <button onClick={() => setNotebookOpen(true)} aria-label="Open notebook" className="rounded-xl p-2.5 hover:bg-surface lg:hidden">
               <NotebookPen size={18} />
             </button>
           </div>
         </header>
 
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_470px]">
-          <main className="on-ink flex min-h-0 min-w-0 flex-col">
+          <main className="flex min-h-0 min-w-0 flex-col">
             <DragonPanel
               target={target}
               onTarget={(id) => {
@@ -363,7 +377,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                 {messages.map((m) => {
                   if (m.role === 'founder') {
                     return (
-                      <div key={m.id} data-message className="ml-auto w-fit max-w-[88%] whitespace-pre-line rounded-3xl rounded-br-lg bg-marigold px-4 py-3 text-base leading-relaxed text-ink [overflow-wrap:anywhere]">
+                      <div key={m.id} data-message className="ml-auto w-fit max-w-[88%] whitespace-pre-line rounded-2xl rounded-br-md bg-[#ECEEF2] px-4 py-3 text-base leading-relaxed [overflow-wrap:anywhere]">
                         {m.content}
                       </div>
                     )
@@ -377,6 +391,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                           session={session}
                           revealed={m.id === latest.id ? revealed : Infinity}
                           onSkip={() => setRevealed(Infinity)}
+                          onKit={() => openNotebook('kit')}
                         >
                           <p data-explainable><ExplainableText text={m.content} terms={m.terms} onTerm={onTerm} /></p>
                         </Verdict>
@@ -388,9 +403,9 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                 })}
 
                 {answers >= 4 && lastReply && !lastReply.votes && !waiting && (
-                  <p className="border-t border-white/15 pt-4 text-[15px] text-lilac">
+                  <p className="border-t border-line pt-4 text-[15px] text-muted">
                     The Dragons have heard enough to vote.{' '}
-                    <button onClick={() => pitch('', { final: true })} className="py-1 font-semibold text-marigold underline underline-offset-4">
+                    <button onClick={() => pitch('', { final: true })} className="py-1 font-semibold underline underline-offset-4">
                       Hear the verdict
                     </button>{' '}
                     or keep answering to raise your score.
@@ -398,8 +413,8 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                 )}
 
                 {waiting && (
-                  <p role="status" className="flex items-center gap-3 text-base text-lilac">
-                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-marigold" />
+                  <p role="status" className="flex items-center gap-3 text-base text-muted">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-ink" />
                     {waiting === 'verdict'
                       ? 'The Dragons are deciding…'
                       : target
@@ -409,9 +424,9 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                 )}
 
                 {error && (
-                  <div role="alert" className="rounded-2xl bg-[#5A1230] px-4 py-3 text-base text-white">
+                  <div role="alert" className="rounded-xl bg-[#FBE0DE] px-4 py-3 text-base text-[#5F120C]">
                     <p>{error.message}</p>
-                    <button onClick={() => pitch(error.final ? '' : text, { final: error.final })} className="mt-1 py-1 font-semibold text-marigold underline underline-offset-4">
+                    <button onClick={() => pitch(error.final ? '' : text, { final: error.final })} className="mt-1 py-1 font-semibold underline underline-offset-4">
                       Try again
                     </button>
                   </div>
@@ -426,7 +441,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                   {(target || (lastReply?.question && !waiting)) && (
                     <div className="-mx-3 mb-2 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
                       {target && (
-                        <button onClick={() => setTarget(null)} className="chip !bg-white !text-ink">
+                        <button onClick={() => setTarget(null)} className="chip !border-ink">
                           To {firstName(target)} <X size={14} aria-label="Remove" />
                         </button>
                       )}
@@ -450,13 +465,13 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                       )}
                     </div>
                   )}
-                  <div className="flex items-end gap-1 rounded-3xl bg-white p-1.5 text-ink focus-within:ring-4 focus-within:ring-marigold">
+                  <div className="flex items-end gap-1 rounded-2xl border border-[#8A919E] bg-white p-1.5 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
                     {speech.supported && (
                       <button
                         onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
                         aria-label={speech.listening ? 'Stop voice typing' : 'Speak your pitch'}
                         aria-pressed={speech.listening}
-                        className={`rounded-full p-3 ${speech.listening ? 'animate-pulse bg-red-600 text-white' : 'hover:bg-ink/10'}`}
+                        className={`rounded-xl p-3 ${speech.listening ? 'animate-pulse bg-red-600 text-white' : 'hover:bg-surface'}`}
                       >
                         <IconMic size={19} />
                       </button>
@@ -477,19 +492,24 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                         }
                       }}
                       placeholder={speech.listening ? 'Listening…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
-                      className="max-h-[180px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-ink/60"
+                      className="max-h-[180px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-muted"
                     />
                     <button
                       onClick={() => pitch(text)}
                       disabled={!text.trim() || !!waiting}
                       aria-label="Send"
-                      className="rounded-full bg-ink p-3.5 text-white hover:bg-table disabled:bg-ink/15 disabled:text-ink/60"
+                      className="rounded-xl bg-ink p-3.5 text-white hover:bg-[#33373F] disabled:bg-line disabled:text-muted"
                     >
                       <IconSend size={17} />
                     </button>
                   </div>
-                  <p role={composerNote ? 'alert' : undefined} className="mt-2 text-center text-xs text-lilac">
-                    {composerNote || 'AI characters, not the real people. They can be wrong, so check facts.'}
+                  <p role={speech.error ? 'alert' : undefined} className="mt-2 text-center text-xs text-muted">
+                    {speech.error || (
+                      <>
+                        AI characters, not the real people. Check facts.{' '}
+                        <a href="/privacy" target="_blank" className="underline underline-offset-2">Privacy</a>
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -498,11 +518,11 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
 
           {/* The notebook: beside the table on a laptop, a sheet on a phone */}
           {notebookOpen && (
-            <div aria-hidden onClick={() => setNotebookOpen(false)} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+            <div aria-hidden onClick={() => setNotebookOpen(false)} className="fixed inset-0 z-40 bg-black/40 lg:hidden" />
           )}
           <aside
             aria-label="Notebook"
-            className={`fixed inset-x-0 bottom-0 z-50 h-[82dvh] overflow-hidden rounded-t-3xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:rounded-tl-3xl lg:transition-none ${
+            className={`fixed inset-x-0 bottom-0 z-50 h-[82dvh] overflow-hidden rounded-t-2xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:border-l lg:border-line lg:transition-none ${
               notebookOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
             }`}
           >
@@ -524,6 +544,14 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               busy={!!waiting}
               assessment={assessment}
               scores={session.scores}
+              kit={{
+                kit: session.kit,
+                outdated: session.kitTurn !== session.scores.length,
+                status: kitStatus,
+                error: kitError,
+                ready: Boolean(assessment) && !waiting,
+                onMake: () => void makeKit()
+              }}
               onClose={() => setNotebookOpen(false)}
             />
           </aside>
@@ -544,23 +572,23 @@ function Opening({
 }) {
   return (
     <div>
-      <h2 className="font-display text-4xl font-extrabold leading-[1.05] text-white sm:text-5xl">
+      <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
         They’re listening. What are you building?
       </h2>
-      <p className="mt-3 max-w-xl text-lg leading-relaxed text-lilac">
+      <p className="mt-3 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
         One Dragon answers at a time and goes for the weak spot. You start at zero and earn points with proof.
       </p>
       <div className="mt-6 flex flex-wrap gap-2.5">
-        <button onClick={onBuild} className="btn-marigold">Help me pitch, 5 questions</button>
-        <button onClick={onType} className="btn-dark">I’ll type it myself</button>
+        <button onClick={onBuild} className="btn-primary">Help me pitch, 5 questions</button>
+        <button onClick={onType} className="btn-secondary">I’ll type it myself</button>
       </div>
-      <p className="mt-9 text-[15px] text-lilac">Just looking? Try one of these:</p>
-      <ul className="mt-1 divide-y divide-white/15">
+      <p className="mt-9 text-[15px] text-muted">Just looking? Try one of these:</p>
+      <ul className="mt-1 divide-y divide-line">
         {SAMPLE_PITCHES.map((s) => (
           <li key={s.title}>
-            <button onClick={() => onSample(s.text)} className="flex w-full items-baseline justify-between gap-4 py-3.5 text-left hover:text-marigold">
+            <button onClick={() => onSample(s.text)} className="flex w-full items-baseline justify-between gap-4 py-3.5 text-left hover:underline">
               <span className="text-base font-semibold">{s.title}</span>
-              <span className="text-right text-sm text-lilac">{s.note}</span>
+              <span className="text-right text-sm text-muted">{s.note}</span>
             </button>
           </li>
         ))}
@@ -600,15 +628,15 @@ function DragonReply({
 
   return (
     <article className="flex gap-3 sm:gap-4">
-      <DragonFace id={message.dragonId ?? ''} mood={moodOf(message)} size={52} className="shrink-0" />
+      <DragonAvatar id={message.dragonId ?? ''} mood={moodOf(message)} />
       <div className="min-w-0 flex-1 text-base leading-relaxed">
-        <p className="mb-1 font-semibold text-white">{dragonById(message.dragonId).name}</p>
+        <p className="mb-1 font-semibold">{dragonById(message.dragonId).name}</p>
         <div data-explainable>
           <p className="whitespace-pre-line">
             <ExplainableText text={message.content.slice(0, shown)} terms={message.terms} onTerm={onTerm} />
           </p>
           {finished && message.question && (
-            <p className="mt-3 font-display text-2xl font-bold leading-snug text-white">
+            <p className="mt-3 font-display text-xl font-semibold leading-snug sm:text-[22px]">
               <ExplainableText text={message.question} terms={message.terms} onTerm={onTerm} />
             </p>
           )}
@@ -628,12 +656,12 @@ function ScoreChange({ change, onScore }: { change: NonNullable<Message['change'
         : to < from ? `Score down: ${from} → ${to}`
           : `Score stays at ${to}`
   return (
-    <button onClick={onScore} className="vote-in mt-4 rounded-xl bg-white/10 px-3.5 py-2 text-left text-sm hover:bg-white/20">
-      <span className={`font-bold ${from !== null && to > from ? 'text-[#8CEBB4]' : from !== null && to < from ? 'text-[#FF9C9C]' : 'text-marigold'}`}>
+    <button onClick={onScore} className="vote-in mt-4 rounded-lg border border-line px-3.5 py-2 text-left text-sm hover:border-ink">
+      <span className={`font-bold ${from !== null && to > from ? 'text-[#0B6B32]' : from !== null && to < from ? 'text-[#A3211A]' : 'text-ink'}`}>
         {headline}
       </span>
       {moved.length > 0 && (
-        <span className="text-lilac">
+        <span className="text-muted">
           {'  '}
           {moved.map((m) => `${m.label} ${m.by > 0 ? '+' : '−'}${Math.abs(m.by)}`).join(', ')}
         </span>

@@ -1,8 +1,9 @@
 import type { Message } from './types'
 import { DECISION_LABEL } from './types'
 
-const INK = '#1E1433'
-const CHIP = { in: '#8CEBB4', in_if: '#FFC321', out: '#FF9C9C' }
+const INK = '#17191E'
+const MUTED = '#5C6370'
+const CHIP = { in: ['#DDF3E4', '#0B5A2B'], in_if: ['#FDEFC8', '#6B4700'], out: ['#FBE0DE', '#8A1C14'] }
 const FACE_ORDER_COLUMNS = 3
 
 const line = (score: number) =>
@@ -52,33 +53,36 @@ async function drawCard(name: string, verdict: Message, faces: Record<string, SV
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')!
-  const font = (weight: number, size: number) => (ctx.font = `${weight} ${size}px "Anek Latin", sans-serif`)
-  await Promise.all([document.fonts.load('800 80px "Anek Latin"'), document.fonts.load('600 40px "Anek Latin"')])
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display') || 'sans-serif'
+  const font = (weight: number, size: number) => (ctx.font = `${weight} ${size}px ${family}`)
+  // Only the first family: loading the generated fallback fails on devices without Arial, such as most phones
+  const first = family.split(',')[0]
+  await Promise.all([document.fonts.load(`700 80px ${first}`), document.fonts.load(`500 40px ${first}`)])
 
-  ctx.fillStyle = '#FFC321'
+  ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, W, H)
+  ctx.fillStyle = '#F5B41C'
+  ctx.fillRect(0, 0, W, 18)
   ctx.fillStyle = INK
-  font(800, 46)
+  font(700, 46)
   ctx.fillText('Dragon Tank', M, 112)
 
-  font(800, 76)
+  font(700, 76)
   const title = wrap(ctx, name, W - 2 * M, 2)
   title.forEach((t, i) => ctx.fillText(t, M, 232 + i * 80))
   const top = 232 + (title.length - 1) * 80
 
-  font(800, 270)
+  font(700, 270)
   ctx.fillText(String(verdict.score), M - 8, top + 262)
   const scoreWidth = ctx.measureText(String(verdict.score)).width
-  font(600, 48)
+  font(500, 48)
   ctx.fillText('out of 100', M + scoreWidth + 16, top + 262)
-  font(800, 58)
+  font(700, 58)
   ctx.fillText(verdict.verdict ?? '', M, top + 350)
 
   const panelTop = H - 640
-  ctx.fillStyle = INK
-  ctx.beginPath()
-  ctx.roundRect(0, panelTop, W, 640, [64, 64, 0, 0])
-  ctx.fill()
+  ctx.fillStyle = '#F5F6F8'
+  ctx.fillRect(0, panelTop, W, 640)
   const cell = (W - 2 * M) / FACE_ORDER_COLUMNS
   const votes = verdict.votes ?? []
   for (let i = 0; i < votes.length; i++) {
@@ -87,20 +91,20 @@ async function drawCard(name: string, verdict: Message, faces: Record<string, SV
     const y = panelTop + 34 + Math.floor(i / FACE_ORDER_COLUMNS) * 250
     if (faces[vote.dragon_id]) ctx.drawImage(await toImage(faces[vote.dragon_id], 320), x - 82, y, 164, 164)
     const label = vote.decision === 'in_if' ? 'In, if…' : DECISION_LABEL[vote.decision]
-    font(800, 34)
+    font(700, 34)
     const w = ctx.measureText(label).width + 44
-    ctx.fillStyle = CHIP[vote.decision]
+    ctx.fillStyle = CHIP[vote.decision][0]
     ctx.beginPath()
     ctx.roundRect(x - w / 2, y + 172, w, 52, 14)
     ctx.fill()
-    ctx.fillStyle = INK
+    ctx.fillStyle = CHIP[vote.decision][1]
     ctx.textAlign = 'center'
     ctx.fillText(label, x, y + 210)
     ctx.textAlign = 'left'
   }
-  ctx.fillStyle = '#FFFFFF'
+  ctx.fillStyle = MUTED
   ctx.textAlign = 'center'
-  font(600, 36)
+  font(500, 36)
   ctx.fillText(line(verdict.score ?? 0), W / 2, H - 58)
 
   return new Promise((resolve, reject) =>

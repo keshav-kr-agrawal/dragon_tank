@@ -1,0 +1,51 @@
+import Link from 'next/link'
+import React from 'react'
+import { CONTACT_EMAIL } from '../app/site'
+import DragonFace from './pitch/DragonFace'
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2 font-display text-xl font-bold">
+      <DragonFace id="roaster" size={30} /> Dragon Tank
+    </span>
+  )
+}
+
+export function SiteFooter() {
+  return (
+    <footer className="border-t border-line text-sm text-muted">
+      <div className="mx-auto max-w-6xl px-5 py-10">
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 text-ink">
+          <Logo />
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-6 font-semibold">
+            <Link href="/privacy" className="py-2 hover:underline">Privacy</Link>
+            <Link href="/terms" className="py-2 hover:underline">Terms</Link>
+            {CONTACT_EMAIL && <a href={`mailto:${CONTACT_EMAIL}`} className="py-2 hover:underline">Contact</a>}
+          </nav>
+        </div>
+        <p className="mt-5 max-w-3xl leading-relaxed">
+          Dragon Tank is a learning tool. The Dragons are AI characters inspired by public business personalities. They
+          are not the real people, who have not taken part in or approved this site. No real investment is offered.
+        </p>
+      </div>
+    </footer>
+  )
+}
+
+/** Frame for plain text pages: privacy, terms, not found */
+export function TextPage({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-line">
+        <div className="mx-auto max-w-6xl px-5 py-3.5">
+          <Link href="/" aria-label="Dragon Tank home" className="inline-block"><Logo /></Link>
+        </div>
+      </header>
+      <main className="prose-page mx-auto w-full max-w-2xl flex-1 px-5 py-14 text-base leading-relaxed">
+        <h1 className="font-display text-4xl font-bold">{title}</h1>
+        {children}
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}

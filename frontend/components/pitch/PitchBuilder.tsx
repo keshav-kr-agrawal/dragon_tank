@@ -37,13 +37,13 @@ export default function PitchBuilder({ onDone, onCancel }: { onDone: (pitch: str
     >
       <div className="flex items-center gap-1.5" role="img" aria-label={`Question ${step + 1} of ${QUESTIONS.length}`}>
         {QUESTIONS.map((q, i) => (
-          <span key={q.key} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-marigold' : 'bg-white/20'}`} />
+          <span key={q.key} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-ink' : 'bg-line'}`} />
         ))}
       </div>
-      <label htmlFor="builder-answer" className="mt-6 block font-display text-3xl font-bold leading-tight text-white sm:text-4xl">
+      <label htmlFor="builder-answer" className="mt-6 block font-display text-3xl font-semibold leading-tight sm:text-4xl">
         {question.ask}
       </label>
-      <p id="builder-hint" className="mt-2 text-base leading-relaxed text-lilac">{question.hint}</p>
+      <p id="builder-hint" className="mt-2 text-base leading-relaxed text-muted">{question.hint}</p>
       <textarea
         id="builder-answer"
         ref={inputRef}
@@ -58,17 +58,17 @@ export default function PitchBuilder({ onDone, onCancel }: { onDone: (pitch: str
             if (value.trim()) next(value)
           }
         }}
-        className="mt-4 w-full resize-none rounded-2xl bg-white px-4 py-3 text-base leading-relaxed text-ink outline-none focus:ring-4 focus:ring-marigold"
+        className="mt-4 field w-full resize-none px-4 py-3 leading-relaxed"
       />
       <div className="mt-4 flex flex-wrap items-center gap-2.5">
-        <button type="submit" disabled={!value.trim()} className="btn-marigold">
+        <button type="submit" disabled={!value.trim()} className="btn-primary">
           {last ? 'Face the Dragons' : 'Next'}
         </button>
-        <button type="button" onClick={() => next(UNKNOWN)} className="btn-dark">I don’t know yet</button>
+        <button type="button" onClick={() => next(UNKNOWN)} className="btn-secondary">I don’t know yet</button>
         <button
           type="button"
           onClick={() => (step ? setStep(step - 1) : onCancel())}
-          className="ml-auto px-3 py-3 text-[15px] font-semibold text-lilac hover:text-white"
+          className="ml-auto px-3 py-3 text-[15px] font-semibold text-muted hover:text-ink"
         >
           Back
         </button>

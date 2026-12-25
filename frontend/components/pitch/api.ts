@@ -1,4 +1,4 @@
-import type { Explanation, ExplainMode, Message, Project, Session, TurnResponse } from './types'
+import type { Explanation, ExplainMode, Kit, Message, Project, Session, TurnResponse } from './types'
 import { openSteps } from './types'
 import { dragonById } from './dragons'
 
@@ -47,6 +47,9 @@ export function sendPitch(session: Session, text: string, dragonId: string | nul
     pillars: session.assessment?.pillars ?? {}
   })
 }
+
+export const askKit = (session: Session) =>
+  post<Kit>('/api/kit', { history: toHistory(session.messages), project: session.project })
 
 export function askExplain(input: {
   text: string
