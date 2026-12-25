@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import server
+from limits import Limiter
 from evaluation import build_kit, build_turn, inr, judge_pillars, merge_project, number_checks, overall
 from glossary import lookup, terms_in
 
@@ -115,8 +116,7 @@ def api(monkeypatch):
     monkeypatch.setattr(server, "openai_client", None)
     monkeypatch.setattr(server, "gemini_client", None)
     monkeypatch.setattr(server, "supabase_client", None)
-    server._recent.clear()
-    server._today.update(day=0, count=0)
+    monkeypatch.setattr(server, "limiter", Limiter())
     return TestClient(server.app)
 
 
@@ -144,9 +144,12 @@ def test_no_fake_review_when_ai_is_down(api, monkeypatch):
 
 
 def test_ai_is_told_which_tests_the_student_already_has(api, monkeypatch):
+    use_ai(monkeypatch, json.dumps(ai_answer(next_steps=[{"task": "Call 30 students"}])))
+    first = api.post("/api/pitch", json={"text": PITCH}).json()
+    task = first["plan"]["next_steps"][0]["task"]
     calls = use_ai(monkeypatch, json.dumps(ai_answer()))
-    assert api.post("/api/pitch", json={"text": PITCH, "open_tasks": ["Call 30 students"]}).status_code == 200
-    assert '["Call 30 students"]' in calls[0]
+    api.post("/api/pitch", json={"text": "ok", "session_id": first["session_id"], "memory": first["memory"], "open_tasks": [task]})
+    assert json.dumps([task]) in calls[0]
 
 
 def test_pitch_moves_to_next_model_after_bad_json(api, monkeypatch):

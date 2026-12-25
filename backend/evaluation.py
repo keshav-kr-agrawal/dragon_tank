@@ -29,7 +29,9 @@ DECISIONS = ("in", "in_if", "out")
 def _text(value: Any, limit: int = 600) -> str:
     if not isinstance(value, (str, int, float)) or isinstance(value, bool):
         return ""
-    text = re.sub(r"[ \t]+", " ", str(value)).strip()
+    # Broken characters (half an emoji, NUL) cannot be signed or stored
+    text = str(value).replace("\x00", "").encode("utf-8", "ignore").decode()
+    text = re.sub(r"[ \t]+", " ", text).strip()
     return "" if text.lower() in ("null", "none", "n/a") else text[:limit]
 
 

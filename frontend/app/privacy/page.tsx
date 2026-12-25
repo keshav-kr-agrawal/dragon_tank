@@ -30,7 +30,7 @@ export default async function PrivacyPage() {
       </p>
       <p>
         Like most websites, our server and hosting provider see your internet address. We use it to stop one visitor
-        from sending too many requests.
+        from sending too many requests. For that we store only a code made from it, not the address itself.
       </p>
 
       <h2>What is saved</h2>

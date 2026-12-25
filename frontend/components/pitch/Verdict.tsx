@@ -76,7 +76,7 @@ export default function Verdict({
       {!finished ? (
         <button onClick={onSkip} className="btn-secondary mt-6">Show everyone now</button>
       ) : (
-        <div className="vote-in mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-7">
+        <div data-score-card className="vote-in mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-7">
           <p className="flex flex-wrap items-baseline gap-x-3">
             <span className="font-display text-7xl font-bold leading-none">{message.score}</span>
             <span className="text-muted">out of 100</span>

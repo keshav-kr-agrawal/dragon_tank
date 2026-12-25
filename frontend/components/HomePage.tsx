@@ -44,7 +44,7 @@ export default function HomePage({ onEnterPitch }: { onEnterPitch: EnterPitch })
             <div className="max-w-2xl">
               <h2 className="font-display text-2xl font-semibold sm:text-3xl">Teaching a class or running a hackathon?</h2>
               <p className="mt-2 text-base leading-relaxed text-muted sm:text-lg">
-                Give your teams one link. See every project’s score, its proof and what the whole class is weak at.
+                Give your teams one link. See every project’s score, its proof, and where the whole class is weak.
               </p>
             </div>
             <Link href="/classes" className="btn-primary">Set up a class</Link>

@@ -4,18 +4,19 @@ import json
 import asyncio
 import logging
 import base64
-import ipaddress
 import re
+import secrets
 import time
 import uuid
-from collections import defaultdict, deque
-from typing import Dict, Any, List, Literal, Optional, Tuple
+from concurrent.futures import ThreadPoolExecutor
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple
 from dotenv import load_dotenv
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+from starlette.datastructures import MutableHeaders
 
 # Works both as `backend.server` (from the repo root) and as `server` (from this folder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,31 +24,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from classes import ClassError, connect
 from evaluation import PILLARS, build_explanation, build_kit, build_turn, merge_project, number_checks
 from glossary import lookup
+from limits import Limiter, visitor_network
+from signing import Signer, digest
 
-# OpenAI SDK (Multi-LLM Router)
-try:
-    from openai import OpenAI
-    HAS_OPENAI = True
-except ImportError:
-    HAS_OPENAI = False
-
-# Google GenAI SDK
+# Google GenAI SDK. The other services are loaded below, only if they have a key, so the server starts faster.
 from google import genai
 from google.genai import types as genai_types
-
-# Supabase Client
-try:
-    from supabase import create_client, Client as SupabaseClient
-    HAS_SUPABASE = True
-except ImportError:
-    HAS_SUPABASE = False
-
-# ElevenLabs SDK
-try:
-    from elevenlabs.client import ElevenLabs
-    HAS_ELEVENLABS = True
-except ImportError:
-    HAS_ELEVENLABS = False
 
 # Load environment variables (from backend/.env first, then root .env)
 env_path = os.path.join(os.path.dirname(__file__), ".env")
@@ -75,16 +57,23 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACK_MODELS = [GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.1-flash-lite"]
 
 LLM_TIMEOUT_SECONDS = 25
+# No new attempt starts after this, so nobody waits minutes when every model is slow
+LLM_GIVE_UP_SECONDS = 40
+# How many AI answers one server can wait for at once. Waiting costs almost no CPU.
+AI_THREADS = int(os.getenv("AI_THREADS", "64"))
+ai_threads = ThreadPoolExecutor(AI_THREADS, thread_name_prefix="ai")
 
 SUPABASE_URL = secret("SUPABASE_URL")
-SUPABASE_KEY = secret("SUPABASE_SECRET_KEY") or secret("SUPABASE_KEY")
+SUPABASE_SECRET_KEY = secret("SUPABASE_SECRET_KEY")
+SUPABASE_KEY = SUPABASE_SECRET_KEY or secret("SUPABASE_KEY")
 
 ELEVENLABS_API_KEY = secret("ELEVENLABS_API_KEY")
 
 # 1. OpenAI Client
 openai_client = None
-if HAS_OPENAI and OPENAI_API_KEY:
+if OPENAI_API_KEY:
     try:
+        from openai import OpenAI
         openai_client = OpenAI(api_key=OPENAI_API_KEY, timeout=LLM_TIMEOUT_SECONDS, max_retries=0)
         logger.info(f"Initialized OpenAI client with model {OPENAI_MODEL}")
     except Exception as e:
@@ -102,22 +91,37 @@ if GEMINI_API_KEY:
     except Exception as e:
         logger.warning(f"Failed to initialize Google GenAI client: {e}")
 
-# 3. Supabase Client
+# 3. Supabase database. HTTP/1.1 on purpose: many threads share this client, and its HTTP/2 mode is not safe for that.
 supabase_client = None
-if HAS_SUPABASE and SUPABASE_URL and SUPABASE_KEY:
+if SUPABASE_URL and SUPABASE_KEY:
     try:
-        supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
-        logger.info("Connected to Supabase sessions & pgvector store")
+        import httpx
+        from postgrest import SyncPostgrestClient
+
+        supabase_client = SyncPostgrestClient(
+            f"{SUPABASE_URL.rstrip('/')}/rest/v1",
+            headers={"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"},
+            http_client=httpx.Client(timeout=10, limits=httpx.Limits(max_connections=50)),
+        )
+        logger.info("Connected to Supabase")
     except Exception as e:
         logger.warning(f"Supabase connection omitted: {e}")
 
+# Any secret that is the same on every copy of the server will do: only its hash is used.
+# Never SUPABASE_KEY, which may be the public key that anyone can read.
+signer = Signer(secret("SIGNING_SECRET") or SUPABASE_SECRET_KEY or GEMINI_API_KEY or OPENAI_API_KEY or secrets.token_hex(32))
+# The class and limit tables open only with the secret key
+private_database = supabase_client if SUPABASE_SECRET_KEY else None
+limiter = Limiter(private_database)
+
 # Classes for teachers and organisers. None when there is no database.
-classes = connect(supabase_client, SUPABASE_KEY)
+classes = connect(private_database, signer)
 
 # 4. ElevenLabs Client
 eleven_client = None
-if HAS_ELEVENLABS and ELEVENLABS_API_KEY:
+if ELEVENLABS_API_KEY:
     try:
+        from elevenlabs.client import ElevenLabs
         eleven_client = ElevenLabs(api_key=ELEVENLABS_API_KEY)
         logger.info("Initialized ElevenLabs TTS client")
     except Exception as e:
@@ -376,9 +380,14 @@ async def ask_ai(system_prompt: str, user_message: str, build, temperature: floa
     if not attempts:
         raise AIUnavailable("not_configured")
 
+    started = time.monotonic()
     for ask, model in attempts:
+        if time.monotonic() - started > LLM_GIVE_UP_SECONDS:
+            break
         try:
-            text = await asyncio.to_thread(ask, model, system_prompt, user_message, temperature)
+            text = await asyncio.get_running_loop().run_in_executor(
+                ai_threads, ask, model, system_prompt, user_message, temperature
+            )
             return build(_parse_json(text)), model
         except Exception as e:
             logger.warning(f"{model} did not give a usable answer: {type(e).__name__}: {e}")
@@ -529,7 +538,42 @@ Give 6 to 8 slides and exactly 3 hard questions."""
 # -----------------------------------------------------------------------------
 # API
 # -----------------------------------------------------------------------------
-app = FastAPI(title="Dragon Tank")
+app = FastAPI(title="Dragon Tank", docs_url=None, redoc_url=None, openapi_url=None)
+
+MAX_BODY_BYTES = 600_000
+TOO_LONG = "This conversation is too long to send. Please start a new pitch."
+
+
+class ApiGuard:
+    """Stops oversized requests while they arrive, and keeps private answers out of every cache."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        size = 0
+
+        async def counted():
+            nonlocal size
+            message = await receive()
+            size += len(message.get("body", b""))
+            if size > MAX_BODY_BYTES:
+                raise HTTPException(status_code=413, detail=TOO_LONG)
+            return message
+
+        async def private(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers["Cache-Control"] = "no-store"
+                headers["X-Content-Type-Options"] = "nosniff"
+            await send(message)
+
+        await self.app(scope, counted, private)
+
+
+app.add_middleware(ApiGuard)
 
 app.add_middleware(
     CORSMiddleware,
@@ -539,66 +583,74 @@ app.add_middleware(
 )
 
 # -----------------------------------------------------------------------------
-# Limits: every AI answer costs money, so one visitor must not be able to use up the budget.
-# Counted in memory, so each server instance counts for itself.
+# Limits. A whole college can share one internet address, so the limits per network are generous.
 # -----------------------------------------------------------------------------
-MAX_BODY_BYTES = 600_000
-# A whole college can share one internet address, so this is generous
-REQUESTS_PER_MINUTE = int(os.getenv("REQUESTS_PER_MINUTE", "60"))
-REQUESTS_PER_DAY = int(os.getenv("REQUESTS_PER_DAY", "5000"))  # all visitors together
-_recent: Dict[str, deque] = defaultdict(deque)
-_today = {"day": 0, "count": 0}
+REQUESTS_PER_MINUTE = int(os.getenv("REQUESTS_PER_MINUTE", "240"))  # one network
+REQUESTS_PER_NETWORK_PER_DAY = int(os.getenv("REQUESTS_PER_NETWORK_PER_DAY", "2500"))
+REQUESTS_PER_DAY = int(os.getenv("REQUESTS_PER_DAY", "5000"))  # all visitors together: this caps the AI bill
+NEW_CLASSES_PER_DAY = 30  # one network
+PUBLIC_PROXIES = int(os.getenv("PUBLIC_PROXIES", "0"))
+DAY = 86_400
 
 
-def visitor_address(request: Request) -> Optional[str]:
-    """The visitor's internet address, or None if we only see our own frontend server."""
-    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-    if forwarded:
-        return forwarded
-    host = request.client.host if request.client else ""
-    try:
-        return None if ipaddress.ip_address(host).is_private else host
-    except ValueError:
-        return None
+def visitor(request: Request) -> Optional[str]:
+    # Without an address everyone would share one limit and block each other, so only the shared limit applies
+    peer = request.client.host if request.client else ""
+    network = visitor_network(request.headers.get("x-forwarded-for", ""), peer, PUBLIC_PROXIES)
+    return signer.network_id(network) if network else None
 
 
-def limit_requests(request: Request) -> None:
-    if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
-        raise HTTPException(status_code=413, detail="This conversation is too long to send. Please start a new pitch.")
+def check(rules: List[Tuple[str, int, int, str]]) -> None:
+    refused = limiter.hit([r[:3] for r in rules]) if rules else None
+    if refused is not None:
+        raise HTTPException(status_code=429, detail=rules[refused][3])
 
-    now = time.time()
-    visitor = visitor_address(request)
-    if len(_recent) > 10_000:
-        for key in [k for k, times in _recent.items() if not times or times[-1] < now - 60]:
-            del _recent[key]
-    # Without an address everyone would share one limit and block each other, so only the daily limit applies
-    times = _recent[visitor] if visitor else deque()
-    while times and times[0] < now - 60:
-        times.popleft()
-    if len(times) >= REQUESTS_PER_MINUTE:
-        raise HTTPException(status_code=429, detail="Too many requests from your network. Your words are safe. Please wait a minute and try again.")
 
-    day = int(now // 86_400)
-    if _today["day"] != day:
-        _today.update(day=day, count=0)
-    if _today["count"] >= REQUESTS_PER_DAY:
-        raise HTTPException(status_code=429, detail="The Dragons have heard all the pitches they can today. Your words are safe. Please come back tomorrow.")
-    times.append(now)
-    _today["count"] += 1
+TOO_FAST = "Too many requests from your network. Your words are safe. Please wait a minute and try again."
+DAY_USED = "The Dragons have heard all the pitches they can today. Your words are safe. Please come back tomorrow."
+
+
+def limit_ai(request: Request) -> None:
+    """For everything that costs money."""
+    who = visitor(request)
+    check([
+        *([(f"ai:{who}", REQUESTS_PER_MINUTE, 60, TOO_FAST),
+           (f"ai:{who}", REQUESTS_PER_NETWORK_PER_DAY, DAY, "Your network has used all its pitches for today. Your words are safe. Please come back tomorrow.")] if who else []),
+        ("ai:everyone", REQUESTS_PER_DAY, DAY, DAY_USED),
+    ])
+
+
+def limit_classes(request: Request) -> None:
+    """Class pages cost almost nothing, so they never use up the AI budget."""
+    who = visitor(request)
+    check([(f"class:{who}", REQUESTS_PER_MINUTE, 60, TOO_FAST)] if who else [])
+
+
+def limit_new_classes(request: Request) -> None:
+    who = visitor(request)
+    check([(f"new-class:{who}", NEW_CLASSES_PER_DAY, DAY, "Your network has made many classes today. Please try again tomorrow.")] if who else [])
+
+
+# The database cannot store the character NUL, and nobody types it
+CleanText = Annotated[str, AfterValidator(lambda text: text.replace("\x00", ""))]
 
 
 class Message(BaseModel):
     role: Literal["founder", "dragon"]
     speaker: str = Field("", max_length=80)
-    content: str = Field(max_length=6000)
+    content: CleanText = Field(max_length=6000)
+
+
+class Sealed(BaseModel):
+    payload: str = Field(max_length=150_000)
+    signature: str = Field(max_length=128)
 
 
 class PitchRequest(BaseModel):
-    text: str = Field("", max_length=4000)
+    text: CleanText = Field("", max_length=4000)
     dragon_id: Optional[str] = None
     history: List[Message] = Field(default_factory=list, max_length=200)
-    project: Dict[str, Any] = Field(default_factory=dict)
-    pillars: Dict[str, Any] = Field(default_factory=dict)
+    memory: Optional[Sealed] = None
     final: bool = False
     open_tasks: List[str] = Field(default_factory=list, max_length=10)
     session_id: Optional[str] = Field(None, pattern=r"^[0-9a-f-]{36}$")
@@ -621,7 +673,11 @@ class ExplainRequest(BaseModel):
 
 def conversation(history: List[Message], limit: int = 14000) -> str:
     """The first pitch plus as much of the recent conversation as fits."""
-    lines = [f"{'FOUNDER' if m.role == 'founder' else 'DRAGON ' + m.speaker}: {m.content}" for m in history]
+    # Written as JSON strings, so a founder cannot type a line that looks like it came from a Dragon
+    lines = [
+        f"{'FOUNDER' if m.role == 'founder' else 'DRAGON ' + m.speaker}: {json.dumps(m.content, ensure_ascii=False)}"
+        for m in history
+    ]
     if not lines:
         return "(nothing yet)"
     kept, size = [], len(lines[0])
@@ -656,11 +712,31 @@ def health_check():
     }
 
 
-@app.post("/api/pitch", dependencies=[Depends(limit_requests)])
+def dragon_said(speaker: str, content: str) -> str:
+    return digest("dragon", speaker, content)
+
+
+def recall(req: PitchRequest) -> Tuple[Dict[str, Any], List[Message]]:
+    """What this server signed earlier for this pitch, and the conversation without anything it did not write.
+
+    Founders may say what they like. They may not change their scores or put words in a Dragon's mouth.
+    """
+    memory = signer.open("memory", req.memory.model_dump() if req.memory else None)
+    if not memory or memory["pitch_id"] != req.session_id:
+        memory = {"project": {}, "pillars": {}, "said": [], "tasks": []}
+    said = set(memory["said"])
+    history = [m for m in req.history if m.role == "founder" or dragon_said(m.speaker, m.content) in said]
+    if len(history) < len(req.history):
+        logger.info("Left out Dragon messages that this server did not sign")
+    return memory, history
+
+
+@app.post("/api/pitch", dependencies=[Depends(limit_ai)])
 async def pitch(req: PitchRequest, background: BackgroundTasks):
     """One turn: the founder speaks and one Dragon answers. With final=true, all six vote."""
     text = req.text.strip()
-    history = list(req.history)
+    memory, history = recall(req)
+    open_tasks = [t for t in req.open_tasks if digest("task", t) in memory["tasks"]]
     if text:
         history.append(Message(role="founder", speaker="Founder", content=text))
     founder_text = "\n".join(m.content for m in history if m.role == "founder")
@@ -695,13 +771,13 @@ async def pitch(req: PitchRequest, background: BackgroundTasks):
 {conversation(history)}
 
 FACTS THE FOUNDER HAS STATED SO FAR
-{project_facts(req.project)}
+{project_facts(memory['project'])}
 
 SCORES SO FAR
-{json.dumps({k: req.pillars.get(k) for k in PILLARS}, ensure_ascii=False)[:4000]}
+{json.dumps({k: memory['pillars'].get(k) for k in PILLARS}, ensure_ascii=False)[:4000]}
 
 TESTS ALREADY GIVEN TO THE FOUNDER
-{json.dumps([t[:400] for t in req.open_tasks], ensure_ascii=False)}
+{json.dumps(open_tasks, ensure_ascii=False)}
 
 TASK
 {task} {who}
@@ -712,24 +788,30 @@ Return only JSON in this shape:
     try:
         turn, model = await ask_ai(
             pitch_system_prompt(), prompt,
-            lambda raw: build_turn(raw, req.project, req.pillars, founder_text, list(DRAGON_PERSONAS), target, req.final),
+            lambda raw: build_turn(raw, memory["project"], memory["pillars"], founder_text, list(DRAGON_PERSONAS), target, req.final),
         )
     except AIUnavailable as e:
         raise ai_error(e)
 
     session_id = req.session_id or str(uuid.uuid4())
     speaker = DRAGON_PERSONAS[turn["speaker_id"]]["name"]
-    transcript = [m.model_dump() for m in history] + [
-        {"role": "dragon", "speaker": speaker, "content": f"{turn['reply']}\n{turn['question']}".strip()}
-    ]
+    answer = f"{turn['reply']}\n{turn['question']}".strip()
+    transcript = [m.model_dump() for m in history] + [{"role": "dragon", "speaker": speaker, "content": answer}]
     background.add_task(save_session_to_supabase, session_id, transcript, {
         "project": turn["project"], "assessment": turn["assessment"], "votes": turn["votes"],
     })
     receipt = classes.receipt(session_id, turn, founder_text) if classes and req.final else None
-    return {"session_id": session_id, "model": model, "receipt": receipt, **turn}
+    sealed = signer.seal("memory", {
+        "pitch_id": session_id,
+        "project": turn["project"],
+        "pillars": turn["assessment"]["pillars"],
+        "said": [*memory["said"], dragon_said(speaker, answer)][-120:],
+        "tasks": list(dict.fromkeys([*memory["tasks"], *(digest("task", s["task"]) for s in turn["plan"]["next_steps"])]))[-60:],
+    })
+    return {"session_id": session_id, "model": model, "receipt": receipt, "memory": sealed, **turn}
 
 
-@app.post("/api/explain", dependencies=[Depends(limit_requests)])
+@app.post("/api/explain", dependencies=[Depends(limit_ai)])
 async def explain(req: ExplainRequest):
     """Private help for the student: word meanings, formulas and follow-up questions."""
     language = (
@@ -766,7 +848,7 @@ TASK
         }
 
 
-@app.post("/api/kit", dependencies=[Depends(limit_requests)])
+@app.post("/api/kit", dependencies=[Depends(limit_ai)])
 async def kit(req: KitRequest):
     """A one-minute script, slide outline and likely questions, using only what the student has said."""
     founder_text = "\n".join(m.content for m in req.history if m.role == "founder")
@@ -791,18 +873,13 @@ Write the script, slides and hard questions for this project."""
 # Classes
 # -----------------------------------------------------------------------------
 class ClassRequest(BaseModel):
-    name: str = Field(min_length=2, max_length=80)
-    organiser: str = Field("", max_length=80)
-
-
-class Receipt(BaseModel):
-    payload: str = Field(max_length=60_000)
-    signature: str = Field(max_length=128)
+    name: CleanText = Field(min_length=2, max_length=80)
+    organiser: CleanText = Field("", max_length=80)
 
 
 class SubmitRequest(BaseModel):
-    team: str = Field(min_length=1, max_length=80)
-    receipt: Receipt
+    team: CleanText = Field(min_length=1, max_length=80)
+    receipt: Sealed
 
 
 @app.exception_handler(ClassError)
@@ -826,10 +903,10 @@ def teacher_key(authorization: str = Header("")) -> str:
     return authorization.removeprefix("Bearer ").strip()
 
 
-CLASS_RULES = [Depends(limit_requests)]
+CLASS_RULES = [Depends(limit_classes)]
 
 
-@app.post("/api/classes", dependencies=CLASS_RULES)
+@app.post("/api/classes", dependencies=[*CLASS_RULES, Depends(limit_new_classes)])
 def create_class(req: ClassRequest, desk=Depends(class_desk)):
     return desk.create(req.name.strip(), req.organiser.strip())
 
@@ -856,14 +933,19 @@ def submit_verdict(code: str, req: SubmitRequest, desk=Depends(class_desk)):
 
 
 @app.post("/api/classes/{code}/withdraw", dependencies=CLASS_RULES)
-def withdraw_verdict(code: str, receipt: Receipt, desk=Depends(class_desk)):
+def withdraw_verdict(code: str, receipt: Sealed, desk=Depends(class_desk)):
     desk.withdraw(code, receipt.model_dump())
     return {"withdrawn": True}
 
 
+@app.get("/api/classes/{code}/teams/{team_id}", dependencies=CLASS_RULES)
+def team_report(code: str, team_id: uuid.UUID, desk=Depends(class_desk), key: str = Depends(teacher_key)):
+    return desk.team(code, key, str(team_id))
+
+
 @app.delete("/api/classes/{code}/teams/{team_id}", dependencies=CLASS_RULES)
-def delete_team(code: str, team_id: str, desk=Depends(class_desk), key: str = Depends(teacher_key)):
-    desk.remove_team(code, key, team_id)
+def delete_team(code: str, team_id: uuid.UUID, desk=Depends(class_desk), key: str = Depends(teacher_key)):
+    desk.remove_team(code, key, str(team_id))
     return {"deleted": True}
 
 

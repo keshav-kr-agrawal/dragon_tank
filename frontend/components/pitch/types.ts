@@ -65,6 +65,8 @@ export interface TurnResponse {
   votes: Vote[]
   /** Signed copy of a final verdict, for submitting to a class. Null when classes are off. */
   receipt: Receipt | null
+  /** Signed scores and facts. The server trusts only this, so it goes back with every message. */
+  memory: Receipt
 }
 
 export interface Receipt {
@@ -136,6 +138,7 @@ export interface Session {
   kit?: Kit
   kitTurn?: number
   receipt?: Receipt | null
+  memory?: Receipt
   /** Where the verdict was submitted, and which one */
   submission?: { code: string; className: string; team: string; signature: string }
 }

@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import React from 'react'
-import ClassReport from '../../components/classes/ClassReport'
 import CreateClass from '../../components/classes/CreateClass'
-import { SAMPLE_CLASS } from '../../components/classes/sample'
+import SampleClass from '../../components/classes/SampleClass'
 import { TextPage } from '../../components/SiteShell'
 import { CONTACT_EMAIL, serverStatus } from '../site'
 
@@ -42,8 +41,8 @@ export default async function ClassesPage() {
         </div>
       </div>
       <section aria-label="Sample class report" className="border-t border-line pt-12">
-        <p className="mb-8 w-fit rounded-md bg-[#FDEFC8] px-3 py-1.5 text-sm font-semibold text-[#6B4700]">Sample with invented teams. This is what you will see.</p>
-        <ClassReport data={SAMPLE_CLASS} />
+        <p className="mb-8 w-fit rounded-md bg-[#FDEFC8] px-3 py-1.5 text-sm font-semibold text-[#6B4700]">A sample, with invented teams</p>
+        <SampleClass />
       </section>
     </TextPage>
   )

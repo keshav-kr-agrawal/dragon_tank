@@ -93,7 +93,9 @@ The backend keeps no session in memory. The browser sends the conversation with 
 |---|---|
 | `backend/server.py` | Dragons, prompts, AI calls, API |
 | `backend/evaluation.py` | Evidence rules, scores, arithmetic |
-| `backend/classes.py` | Classes, signed verdicts, storage |
+| `backend/classes.py` | Classes and their storage |
+| `backend/signing.py` | Signatures on scores and verdicts |
+| `backend/limits.py` | Request limits |
 | `backend/glossary.py` | Built-in business terms with formulas |
 | `backend/tests/` | Tests for all of the above |
 | `frontend/components/HomePage.tsx` | Home page and calculator |
@@ -106,7 +108,7 @@ The backend keeps no session in memory. The browser sends the conversation with 
 1. Set `GEMINI_API_KEY` on the server, and a spending limit for it in Google AI Studio.
 2. Set `NEXT_PUBLIC_CONTACT_EMAIL`, so the privacy and terms pages show how to reach you. Have someone who knows Indian data protection law read both pages.
 3. Set `NEXT_PUBLIC_SITE_URL` if you do not host on Vercel. Link previews need it.
-4. Check `REQUESTS_PER_MINUTE` (per internet address, 60) and `REQUESTS_PER_DAY` (everyone together, 5000). They are counted in memory by each server instance, so they slow abuse down but are not an exact limit. The per-address limit needs a host or proxy that sends `X-Forwarded-For`, as Vercel and a normal nginx setup do. Do not expose the backend directly to the internet: it trusts the visitor address sent by the proxy in front of it.
+4. Run [`supabase/classes.sql`](./supabase/classes.sql), also if you do not want classes: with it, all copies of the server count requests together. Without it each copy counts for itself, so the limits are only approximate. Then check the limits: `REQUESTS_PER_MINUTE` (one network, 240), `REQUESTS_PER_NETWORK_PER_DAY` (2500) and `REQUESTS_PER_DAY` (everyone together, 5000), which caps the AI bill. If Cloudflare or a similar service stands in front of your host, set `PUBLIC_PROXIES=1`.
 5. If you ran an older `supabase/schema.sql`, remove the rule that let every logged-in user read every pitch:
 
 ```sql
@@ -114,6 +116,15 @@ DROP POLICY IF EXISTS "Allow authenticated read own sessions" ON public.sessions
 ```
 
 Supabase is optional. Without it there are no classes and no conversation is stored on the server, and the privacy page says so by itself. With it, use the secret key, not the public one: the tables refuse everything else.
+
+### Security and scale
+
+- **Signed scores.** The server keeps no pitch in memory, so any number of copies can run side by side. The browser carries the scores and the Dragons' replies, each with a signature. Edited ones are ignored, so a verdict submitted to a class was really given by the Dragons. What a student *claims* cannot be checked by software.
+- **Rushes.** One server waits for up to 64 AI answers at once (`AI_THREADS`). Your Gemini plan has its own limit per minute, and that is usually reached first: check it before a big event.
+- **Classes** are written in one database step, so many teams can submit together without overfilling a class. The class list loads only scores. Full reports load when a team is opened.
+- **Locked tables.** Browsers cannot read or write any class, submission or counter, even with the public Supabase key. Internet addresses are stored only as a code.
+- **Checks on every pull request** run `classes.sql` on a real database, repeat the attacks in `backend/tests/test_security.py` and look for known security problems in the packages.
+- **Known limit:** page scripts use `'unsafe-inline'` in the Content-Security-Policy, which keeps pages cached and fast. Nothing in the app inserts typed text as HTML; keep it that way.
 
 ## The six Dragons
 

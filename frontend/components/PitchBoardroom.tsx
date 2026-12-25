@@ -144,7 +144,14 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   }, [revealed, latestVotes.length])
   useEffect(() => {
     if (lastReply?.votes && lastReply.id === typingId) {
-      floorRef.current?.scrollTo({ top: floorRef.current.scrollHeight, behavior: 'smooth' })
+      const floor = floorRef.current
+      if (!floor) return
+      // The score is the moment that counts, so it lands at the top of the screen, also on a small phone
+      const score = [...floor.querySelectorAll('[data-score-card]')].pop()
+      const top = revealed === Infinity && score
+        ? score.getBoundingClientRect().top - floor.getBoundingClientRect().top + floor.scrollTop - 16
+        : floor.scrollHeight
+      floor.scrollTo({ top, behavior: 'smooth' })
     }
   }, [revealed, lastReply, typingId])
 
@@ -214,6 +221,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
         plan: turn.plan,
         scores: [...s.scores, turn.assessment.score],
         receipt: final ? turn.receipt : s.receipt,
+        memory: turn.memory,
         tests: options.test ? [...s.tests, options.test] : s.tests
       }))
       if (!before.notes.length) setTab(final ? 'score' : 'plan')
@@ -495,7 +503,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                           void pitch(text)
                         }
                       }}
-                      placeholder={speech.listening ? 'Listening…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
+                      placeholder={speech.listening ? 'Listening…' : messages[messages.length - 1]?.votes ? 'Add proof or ask why…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
                       className="max-h-[180px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-muted"
                     />
                     <button

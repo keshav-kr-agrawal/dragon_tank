@@ -502,7 +502,7 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
         <p className="mt-1 text-sm text-muted">
           {assessment.limit || `${assessment.judged} of 4 areas judged. Areas you have not discussed earn nothing.`}
         </p>
-        {scores.length > 1 && (
+        {new Set(scores).size > 1 && (
           <p className="mt-2 text-sm font-semibold">
             Your score so far: {scores.slice(-6).join(' → ')}
           </p>

@@ -38,8 +38,9 @@ export function TextPage({ title, wide, children }: { title?: string; wide?: boo
   return (
     <div className="flex min-h-screen flex-col">
       <header className="border-b border-line">
-        <div className="mx-auto max-w-6xl px-5 py-3.5">
-          <Link href="/" aria-label="Dragon Tank home" className="inline-block"><Logo /></Link>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-2.5">
+          <Link href="/" aria-label="Dragon Tank home"><Logo /></Link>
+          <Link href="/?view=pitch" className="btn-secondary !px-4 !py-2.5 !text-sm">Start pitching</Link>
         </div>
       </header>
       <main className={`mx-auto w-full flex-1 px-5 text-base leading-relaxed ${wide ? 'max-w-6xl py-10' : 'prose-page max-w-2xl py-14'}`}>

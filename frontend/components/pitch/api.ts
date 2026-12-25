@@ -44,9 +44,8 @@ export function sendPitch(session: Session, text: string, dragonId: string | nul
     final,
     session_id: session.sessionId,
     history: toHistory(session.messages),
-    project: session.project,
-    open_tasks: openSteps(session).map((s) => s.task),
-    pillars: session.assessment?.pillars ?? {}
+    memory: session.memory,
+    open_tasks: openSteps(session).map((s) => s.task).slice(0, 10)
   })
 }
 

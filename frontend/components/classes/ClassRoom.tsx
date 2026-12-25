@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import React, { useCallback, useEffect, useState } from 'react'
 import ClassReport from './ClassReport'
 import CopyButton from './CopyButton'
-import { classReport, ClassReportData, forgetClass, myClasses, rememberClass, removeClass, removeTeam } from './data'
+import { classReport, ClassReportData, forgetClass, myClasses, rememberClass, removeClass, removeTeam, teamReport } from './data'
 
 /** The teacher's private page. The secret key is the part of the address after the #. */
 export default function ClassRoom({ code }: { code: string }) {
@@ -32,10 +32,14 @@ export default function ClassRoom({ code }: { code: string }) {
     setKey(secret)
     if (!secret) return
     void load(secret)
-    // New submissions appear when the teacher comes back to this tab
+    // New submissions appear by themselves while the page is on screen, for example on a projector
     const refresh = () => document.visibilityState === 'visible' && void load(secret)
+    const timer = setInterval(refresh, 30_000)
     document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [code, load])
 
   if (key === '') {
@@ -82,6 +86,7 @@ export default function ClassRoom({ code }: { code: string }) {
         {data.teams.length ? (
           <ClassReport
             data={data}
+            loadTeam={(team) => teamReport(code, team.id, key!)}
             onRemove={async (team) => {
               try {
                 await removeTeam(code, team.id, key!)

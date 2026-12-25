@@ -1,5 +1,5 @@
 import { request } from '../pitch/api'
-import type { Assessment, NextStep, Project, Receipt, Vote } from '../pitch/types'
+import type { Assessment, Evidence, NextStep, PillarId, Project, Receipt, Vote } from '../pitch/types'
 
 export interface ClassInfo {
   code: string
@@ -14,17 +14,25 @@ export interface Team {
   score: number
   attempts: number
   updated_at: string
-  report: {
-    project: Project
-    assessment: Assessment
-    votes: Vote[]
-    summary: string
-    red_flags: string[]
-    next_steps: NextStep[]
-    strongest_point: string
-    /** What the students themselves wrote */
-    said: string
+  summary: {
+    project: string
+    verdict: string
+    risk: string
+    pillars: Record<PillarId, { score: number | null; evidence: Evidence }>
   }
+}
+
+/** Loaded when a teacher opens a team, so a class of hundreds still opens at once */
+export interface TeamReport {
+  project: Project
+  assessment: Assessment
+  votes: Vote[]
+  summary: string
+  red_flags: string[]
+  next_steps: NextStep[]
+  strongest_point: string
+  /** What the students themselves wrote */
+  said: string
 }
 
 export interface ClassReportData extends ClassInfo {
@@ -38,6 +46,7 @@ export const createClass = (name: string, organiser: string) =>
   request<ClassInfo & { key: string }>('POST', '/api/classes', { name, organiser })
 export const showClass = (code: string) => request<ClassInfo>('GET', at(code))
 export const classReport = (code: string, key: string) => request<ClassReportData>('GET', `${at(code)}/teams`, undefined, key)
+export const teamReport = (code: string, id: string, key: string) => request<TeamReport>('GET', `${at(code)}/teams/${id}`, undefined, key)
 export const removeClass = (code: string, key: string) => request('DELETE', at(code), undefined, key)
 export const removeTeam = (code: string, id: string, key: string) => request('DELETE', `${at(code)}/teams/${id}`, undefined, key)
 export const submitVerdict = (code: string, team: string, receipt: Receipt) =>

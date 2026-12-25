@@ -9,14 +9,18 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from signing import Signer
+
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O, 1/I/L
 CODE_LENGTH = 6
-MAX_RECEIPT = 60_000
+MAX_SAID = 30_000
+TEAM_COLUMNS = "id,team,first_score,score,attempts,updated_at,summary"
 
 
 class ClassError(Exception):
@@ -30,7 +34,7 @@ def now() -> str:
 
 
 # -----------------------------------------------------------------------------
-# Storage. Both stores have the same five methods.
+# Storage. Both stores have the same four methods.
 # -----------------------------------------------------------------------------
 class SupabaseStore:
     def __init__(self, client):
@@ -45,8 +49,9 @@ class SupabaseStore:
             query = query.eq(key, value)
         return query.limit(1000).execute().data or []
 
-    def update(self, table: str, row_id: str, values: Dict[str, Any]) -> None:
-        self.client.table(table).update(values).eq("id", row_id).execute()
+    def submit(self, row: Dict[str, Any]) -> str:
+        """One step in the database, so teams that press submit together cannot overfill a class."""
+        return self.client.rpc("submit_verdict", {f"p_{k}": v for k, v in row.items()}).execute().data
 
     def delete(self, table: str, **where) -> int:
         query = self.client.table(table).delete()
@@ -60,17 +65,34 @@ class MemoryStore:
 
     def __init__(self):
         self.tables: Dict[str, List[Dict[str, Any]]] = {"classes": [], "submissions": []}
+        self.lock = threading.Lock()
 
     def insert(self, table, row):
         self.tables[table].append(json.loads(json.dumps(row)))
 
     def find(self, table, columns="*", **where):
-        return [dict(r) for r in self.tables[table] if all(r.get(k) == v for k, v in where.items())]
+        found = [r for r in self.tables[table] if all(r.get(k) == v for k, v in where.items())]
+        return [dict(r) if columns == "*" else {k: r[k] for k in columns.split(",")} for r in found]
 
-    def update(self, table, row_id, values):
-        for row in self.tables[table]:
-            if row["id"] == row_id:
-                row.update(json.loads(json.dumps(values)))
+    def submit(self, row):
+        """The same rules as submit_verdict in classes.sql."""
+        with self.lock:
+            room = self.find("classes", id=row["class_id"])
+            teams = [r for r in self.tables["submissions"] if r["class_id"] == row["class_id"]]
+            mine = next((r for r in teams if r["pitch_id"] == row["pitch_id"]), None)
+            if not room:
+                return "gone"
+            if mine and row["report"]["at"] < mine["report"]["at"]:
+                return "older"
+            if mine:
+                again = mine["report"]["at"] == row["report"]["at"]
+                mine.update({k: row[k] for k in ("team", "score", "summary", "report")},
+                            attempts=mine["attempts"] + (not again), updated_at=now())
+            elif len(teams) >= room[0]["team_limit"]:
+                return "full"
+            else:
+                self.insert("submissions", {**row, "first_score": row["score"], "attempts": 1, "created_at": now(), "updated_at": now()})
+            return "ok"
 
     def delete(self, table, **where):
         gone = self.find(table, **where)
@@ -86,19 +108,19 @@ class MemoryStore:
 # Classes
 # -----------------------------------------------------------------------------
 class Classes:
-    def __init__(self, store, signing_secret: str, team_limit: int = 40):
+    def __init__(self, store, signer: Signer, team_limit: int = 40):
         self.store = store
+        self.signer = signer
         self.team_limit = team_limit
-        self.signing_key = hashlib.sha256(b"dragon-tank-receipt:" + signing_secret.encode()).digest()
 
     # Receipts ------------------------------------------------------------------
-    def _sign(self, payload: str) -> str:
-        return hmac.new(self.signing_key, payload.encode(), hashlib.sha256).hexdigest()
-
     def receipt(self, pitch_id: str, turn: Dict[str, Any], said: str) -> Dict[str, str]:
         """A signed copy of a final verdict. Without a valid signature nothing can be submitted."""
         plan = turn["plan"]
-        payload = json.dumps({
+        if len(said) > MAX_SAID:  # say so, or a team could hide text from the teacher behind a very long message
+            left_out = len(said) - MAX_SAID
+            said = f"{said[:20_000]}\n\n[{left_out:,} characters are left out here]\n\n{said[-10_000:]}"
+        return self.signer.seal("receipt", {
             "pitch_id": pitch_id,
             "at": int(time.time()),
             "project": turn["project"],
@@ -108,15 +130,14 @@ class Classes:
             "red_flags": plan["red_flags"],
             "next_steps": plan["next_steps"],
             "strongest_point": plan["strongest_point"],
-            "said": said[:6000],
-        }, ensure_ascii=False)
-        return {"payload": payload, "signature": self._sign(payload)}
+            "said": said,
+        })
 
     def _verdict(self, receipt: Dict[str, str]) -> Dict[str, Any]:
-        payload, signature = receipt.get("payload", ""), receipt.get("signature", "")
-        if len(payload) > MAX_RECEIPT or not hmac.compare_digest(self._sign(payload).encode(), signature.encode()):
+        verdict = self.signer.open("receipt", receipt)
+        if not verdict:
             raise ClassError(400, "This verdict could not be confirmed. Ask for the final verdict again, then submit.")
-        return json.loads(payload)
+        return verdict
 
     # Lookups -------------------------------------------------------------------
     def _class(self, code: str) -> Dict[str, Any]:
@@ -152,24 +173,25 @@ class Classes:
 
     def submit(self, code: str, team: str, receipt: Dict[str, str]) -> Dict[str, Any]:
         room, verdict = self._class(code), self._verdict(receipt)
-        score = verdict["assessment"]["score"]
-        mine = self.store.find("submissions", class_id=room["id"], pitch_id=verdict["pitch_id"])
-        if mine:
-            row = mine[0]
-            if verdict["at"] != row["report"]["at"]:
-                row["attempts"] += 1
-            self.store.update("submissions", row["id"], {
-                "team": team, "score": score, "attempts": row["attempts"], "report": verdict, "updated_at": now(),
-            })
-        else:
-            if len(self.store.find("submissions", "id", class_id=room["id"])) >= room["team_limit"]:
-                raise ClassError(409, f"This class is full. It has room for {room['team_limit']} teams. Tell your teacher.")
-            self.store.insert("submissions", {
-                "id": str(uuid.uuid4()), "class_id": room["id"], "pitch_id": verdict["pitch_id"], "team": team,
-                "first_score": score, "score": score, "attempts": 1, "report": verdict,
-                "created_at": now(), "updated_at": now(),
-            })
-        return {**self._public(room), "score": score}
+        assessment = verdict["assessment"]
+        result = self.store.submit({
+            "id": str(uuid.uuid4()), "class_id": room["id"], "pitch_id": verdict["pitch_id"], "team": team,
+            "score": assessment["score"], "report": verdict,
+            # The class list needs only this much. A full report is loaded when the teacher opens a team.
+            "summary": {
+                "project": str(verdict["project"].get("name") or verdict["project"].get("one_liner") or "")[:160],
+                "verdict": assessment["verdict"],
+                "risk": (verdict["red_flags"] or [""])[0],
+                "pillars": {k: {"score": p["score"], "evidence": p["evidence"]} for k, p in assessment["pillars"].items()},
+            },
+        })
+        if result == "full":
+            raise ClassError(409, f"This class is full. It has room for {room['team_limit']} teams. Tell your teacher.")
+        if result == "older":
+            raise ClassError(409, "Your class already has a newer verdict from this pitch.")
+        if result != "ok":
+            raise ClassError(404, "This class was deleted. Check with your teacher.")
+        return {**self._public(room), "score": assessment["score"]}
 
     def withdraw(self, code: str, receipt: Dict[str, str]) -> None:
         room, verdict = self._class(code), self._verdict(receipt)
@@ -177,10 +199,15 @@ class Classes:
 
     def report(self, code: str, key: str) -> Dict[str, Any]:
         room = self._owned(code, key)
-        teams = [{k: row[k] for k in ("id", "team", "first_score", "score", "attempts", "updated_at")}
-                 | {"report": {k: v for k, v in row["report"].items() if k != "pitch_id"}}
-                 for row in self.store.find("submissions", class_id=room["id"])]
+        teams = self.store.find("submissions", TEAM_COLUMNS, class_id=room["id"])
         return {**self._public(room), "team_limit": room["team_limit"], "teams": sorted(teams, key=lambda t: -t["score"])}
+
+    def team(self, code: str, key: str, team_id: str) -> Dict[str, Any]:
+        found = self.store.find("submissions", "report", class_id=self._owned(code, key)["id"], id=team_id)
+        if not found:
+            raise ClassError(404, "This team has withdrawn its verdict.")
+        # The pitch id lets a team replace its own verdict, so nobody else may see it
+        return {k: v for k, v in found[0]["report"].items() if k != "pitch_id"}
 
     def remove_team(self, code: str, key: str, team_id: str) -> None:
         self.store.delete("submissions", class_id=self._owned(code, key)["id"], id=team_id)
@@ -189,11 +216,11 @@ class Classes:
         self.store.delete("classes", id=self._owned(code, key)["id"])
 
 
-def connect(supabase_client: Optional[Any], supabase_key: str) -> Optional[Classes]:
+def connect(database: Optional[Any], signer: Signer) -> Optional[Classes]:
     """Classes need somewhere to keep submissions, so they are off until Supabase is set up."""
     limit = int(os.getenv("CLASS_TEAM_LIMIT", "40"))
-    if supabase_client:
-        return Classes(SupabaseStore(supabase_client), os.getenv("SIGNING_SECRET") or supabase_key, limit)
+    if database:
+        return Classes(SupabaseStore(database), signer, limit)
     if os.getenv("CLASSES_IN_MEMORY") == "1":
-        return Classes(MemoryStore(), secrets.token_hex(32), limit)
+        return Classes(MemoryStore(), signer, limit)
     return None
