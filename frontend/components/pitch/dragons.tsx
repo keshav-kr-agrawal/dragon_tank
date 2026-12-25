@@ -10,7 +10,10 @@ export const DRAGON_FOCUS: Record<string, { tests: string; asks: string }> = {
   d2c: { tests: 'Repeat sales', asks: 'Do customers come back a second time?' }
 }
 
-export const dragonById = (id?: string) =>
-  ALL_DRAGON_PROFILES.find((d) => d.id === id) ?? ALL_DRAGON_PROFILES[0]
+/** The voice of a call. A fictional investor who is nobody real, and who also reads out the calculator. */
+export const MIRA = { id: 'mira', name: 'Mira' }
+
+export const dragonById = (id?: string): { id: string; name: string } =>
+  id === MIRA.id ? MIRA : ALL_DRAGON_PROFILES.find((d) => d.id === id) ?? ALL_DRAGON_PROFILES[0]
 
 export const firstName = (id?: string) => dragonById(id).name.split(' ')[0]

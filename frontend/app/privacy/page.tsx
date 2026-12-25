@@ -5,6 +5,7 @@ import { TextPage } from '../../components/SiteShell'
 import { CONTACT_EMAIL, serverStatus } from '../site'
 
 export const metadata: Metadata = { title: 'Privacy' }
+const VOICE_ENABLED = process.env.NEXT_PUBLIC_VOICE_ENABLED === '1'
 export const dynamic = 'force-dynamic'
 
 export default async function PrivacyPage() {
@@ -25,8 +26,8 @@ export default async function PrivacyPage() {
         reply. Their own privacy terms apply to what they receive.
       </p>
       <p>
-        If you use the microphone, your browser turns your speech into text. In some browsers, including Chrome, this
-        is done by the browser maker’s online service. We receive only the text.
+        If you use the microphone beside the text box, your browser turns your speech into text. In some browsers,
+        including Chrome, this is done by the browser maker’s online service. We receive only the text.
       </p>
       <p>
         Like most websites, our server and hosting provider see your internet address. We use it to stop one visitor
@@ -46,6 +47,29 @@ export default async function PrivacyPage() {
         )}
         <li>There are no advertising or tracking cookies.</li>
       </ul>
+
+      {VOICE_ENABLED && (
+        <>
+          <h2 id="voice">If you talk to Mira</h2>
+          <p>
+            A voice call starts only when you press start and allow the microphone. It ends when you press end or leave the
+            page, and the microphone is then released. Mira is an AI character and not a real person.
+          </p>
+          <ul>
+            <li>
+              Your voice goes to Voqalize, the voice service we use. It turns speech into text and Mira’s answers into sound.
+              According to Voqalize, calls are processed and stored in India.
+            </li>
+            <li>We ask Voqalize not to record the sound. It does keep the text of the call and technical details, such as when it took place.</li>
+            <li>The text goes to our server and our AI provider, in the same way as typed text.</li>
+            <li>
+              During a call our server holds the conversation and your numbers. They expire after a day and are
+              deleted when the next call starts, or at once when you delete the pitch on the home page. One cookie, needed for the call to work, shows that the call is yours.
+            </li>
+          </ul>
+          <p>You can always type instead. Then nothing goes to Voqalize.</p>
+        </>
+      )}
 
       <h2>If you submit to a class</h2>
       <p>

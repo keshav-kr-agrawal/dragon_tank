@@ -42,19 +42,35 @@ function store(sessions: Session[]) {
 }
 
 export function savePitch(session: Session) {
-  if (!session.messages.length) return
+  if (!session.messages.some((m) => m.role === 'founder')) return
   store([{ ...session, updatedAt: Date.now() }, ...listPitches().filter((s) => s.id !== session.id)].slice(0, LIMIT))
 }
 
-export const deletePitch = (id: string) => store(listPitches().filter((s) => s.id !== id))
+export function deletePitch(id: string) {
+  const gone = loadPitch(id)
+  store(listPitches().filter((s) => s.id !== id))
+  if (gone) forgetCalls([gone])
+}
+
+/** What our server still holds from a voice call goes too. Without one, the server simply has nothing to remove. */
+function forgetCalls(sessions: Session[]) {
+  if (process.env.NEXT_PUBLIC_VOICE_ENABLED !== '1') return
+  for (const s of sessions) {
+    if (!s.sessionId || !s.messages.some((m) => m.dragonId === 'mira')) continue
+    void fetch('/api/voice/forget', {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: s.sessionId })
+    }).catch(() => {})
+  }
+}
 
 export function deleteAllPitches() {
+  forgetCalls(listPitches())
   localStorage.removeItem(KEY)
   localStorage.removeItem(OLD_KEY)
 }
 
 export function pitchName(session: Session) {
   if (session.project.name) return String(session.project.name)
-  const first = session.messages[0]?.content.replace(/^Who has the problem: /, '').split('\n')[0] ?? ''
+  const first = session.messages.find((m) => m.role === 'founder')?.content.replace(/^Who has the problem: /, '').split('\n')[0] ?? ''
   return first.length > 60 ? `${first.slice(0, 57)}…` : first || 'Untitled project'
 }

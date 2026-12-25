@@ -1,6 +1,11 @@
 // The browser talks to /api on this same site and Next.js forwards it to the FastAPI backend.
 const backend = process.env.BACKEND_URL || 'http://localhost:8000'
 
+// Voice calls are off unless the site switches them on. Voqalize answers each call from a different machine, and its
+// documentation does not name them, so a call needs any https address unless VOICE_CONNECT_SRC lists the right ones.
+const voice = process.env.NEXT_PUBLIC_VOICE_ENABLED === '1'
+const voiceHosts = voice ? process.env.VOICE_CONNECT_SRC || 'https:' : ''
+
 // Pages stay cached and fast because this policy needs no code per visitor. It stops other sites from framing us,
 // loading foreign scripts or sending data elsewhere. Development needs eval for hot reload, so it is production only.
 const policy = [
@@ -9,7 +14,8 @@ const policy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${process.env.NEXT_PUBLIC_API_URL || ''}`.trim(),
+  ['connect-src', "'self'", process.env.NEXT_PUBLIC_API_URL, voiceHosts].filter(Boolean).join(' '),
+  ...(voice ? ["media-src 'self' blob:"] : []),
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",

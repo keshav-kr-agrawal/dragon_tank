@@ -22,10 +22,14 @@ from starlette.datastructures import MutableHeaders
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from classes import ClassError, connect
-from evaluation import PILLARS, build_explanation, build_kit, build_turn, merge_project, number_checks
+from economics import Edit, LedgerError, accept, answer_offer, apply_edits, discard, project_numbers, undo, view
+from evaluation import PILLARS, build_explanation, build_kit, merge_project, number_checks
 from glossary import lookup
 from limits import Limiter, visitor_network
+from pitch import (MIRA, NUMBERS_SHAPE, OFFER_REQUEST, Heard, assess, build_answer, director_notes, hear, named_checks, new_pitch,
+                   remember, said_by, voice_rules)
 from signing import Signer, digest
+from voice_api import open_rooms, voice_routes
 
 # Google GenAI SDK. The other services are loaded below, only if they have a key, so the server starts faster.
 from google import genai
@@ -639,6 +643,7 @@ class Message(BaseModel):
     role: Literal["founder", "dragon"]
     speaker: str = Field("", max_length=80)
     content: CleanText = Field(max_length=6000)
+    view: str = Field("", max_length=20)  # Mira speaks from the viewpoint of one Dragon
 
 
 class Sealed(BaseModel):
@@ -708,59 +713,55 @@ def health_check():
         "elevenlabs_ready": bool(eleven_client),
         "supabase_ready": bool(supabase_client),
         "classes_ready": bool(classes),
+        "voice_ready": voice.ready,
         "active_models": FALLBACK_MODELS,
     }
 
 
-def dragon_said(speaker: str, content: str) -> str:
-    return digest("dragon", speaker, content)
-
-
-def recall(req: PitchRequest) -> Tuple[Dict[str, Any], List[Message]]:
+def recall(req: "PitchRequest | NumbersRequest") -> Tuple[Dict[str, Any], List[Message]]:
     """What this server signed earlier for this pitch, and the conversation without anything it did not write.
 
     Founders may say what they like. They may not change their scores or put words in a Dragon's mouth.
     """
     memory = signer.open("memory", req.memory.model_dump() if req.memory else None)
     if not memory or memory["pitch_id"] != req.session_id:
-        memory = {"project": {}, "pillars": {}, "said": [], "tasks": []}
-    said = set(memory["said"])
-    history = [m for m in req.history if m.role == "founder" or dragon_said(m.speaker, m.content) in said]
+        memory = {}
+    pitch = {**new_pitch(req.session_id), **memory}
+    said = set(pitch["said"])
+    history = [m for m in req.history if m.role == "founder" or said_by(m.speaker, m.content) in said]
     if len(history) < len(req.history):
         logger.info("Left out Dragon messages that this server did not sign")
-    return memory, history
+    return pitch, history
 
 
-@app.post("/api/pitch", dependencies=[Depends(limit_ai)])
-async def pitch(req: PitchRequest, background: BackgroundTasks):
-    """One turn: the founder speaks and one Dragon answers. With final=true, all six vote."""
-    text = req.text.strip()
-    memory, history = recall(req)
-    open_tasks = [t for t in req.open_tasks if digest("task", t) in memory["tasks"]]
-    if text:
-        history.append(Message(role="founder", speaker="Founder", content=text))
+async def direct(pitch: Dict[str, Any], history: List[Message], heard: Heard, dragon_id: Optional[str] = None, final: bool = False,
+                 open_tasks: List[str] = [], voice: bool = False, hindi: bool = False) -> Dict[str, Any]:
+    """The one place where a pitch is judged. Typed and spoken turns both come here, once each.
+
+    `history` ends with what the founder just said. Raises AIUnavailable if no model answers.
+    """
     founder_text = "\n".join(m.content for m in history if m.role == "founder")
-    if not founder_text:
-        raise HTTPException(status_code=422, detail="Pitch your project before asking for a verdict.")
-
-    target = req.dragon_id if req.dragon_id in DRAGON_PERSONAS else None
+    latest = history[-1].content if history and history[-1].role == "founder" else ""
+    target = dragon_id if dragon_id in DRAGON_PERSONAS else None
     if target:
         who = f"{DRAGON_PERSONAS[target]['name']} ({target}) must be the speaker."
     else:
-        spoken = [m.speaker for m in history if m.role == "dragon"][-2:]
+        spoken = [m.speaker for m in history if m.role == "dragon" and m.speaker != MIRA][-2:]
         who = "Choose the Dragon whose expertise fits the weakest point right now."
         if spoken:
             who += f" Last to speak: {', '.join(spoken)}. Prefer someone else unless the founder is answering that Dragon's question."
 
     task = "The founder has just spoken. Give the next turn."
-    extra = ""
-    if req.final:
+    extra = NUMBERS_SHAPE
+    if heard.offer and heard.ledger["ask"]:
+        extra += OFFER_REQUEST
+    if final:
         task = (
             "FINAL VERDICT. The speaking Dragon's `reply` sums up the panel's decision in 80 to 130 words: is this a "
             "business today, what decided it, and whether to continue, change direction or stop. Leave `question` empty. "
             "next_steps are the plan for the next 30 days."
         )
-        extra = (
+        extra += (
             '\nAlso include "votes": one entry for each of the six Dragons, in their own voice: '
             '[{"dragon_id": "...", "decision": "in|in_if|out", "reason": "one or two sentences about this project", '
             '"condition": "what must be true for them to say yes"}]. '
@@ -771,10 +772,12 @@ async def pitch(req: PitchRequest, background: BackgroundTasks):
 {conversation(history)}
 
 FACTS THE FOUNDER HAS STATED SO FAR
-{project_facts(memory['project'])}
+{project_facts(pitch['project'])}
+
+{director_notes(heard)}
 
 SCORES SO FAR
-{json.dumps({k: memory['pillars'].get(k) for k in PILLARS}, ensure_ascii=False)[:4000]}
+{json.dumps({k: pitch['pillars'].get(k) for k in PILLARS}, ensure_ascii=False)[:4000]}
 
 TESTS ALREADY GIVEN TO THE FOUNDER
 {json.dumps(open_tasks, ensure_ascii=False)}
@@ -783,32 +786,101 @@ TASK
 {task} {who}
 
 Return only JSON in this shape:
-{TURN_SHAPE}{extra}"""
+{TURN_SHAPE}{extra}
 
+{voice_rules(final, hindi) if voice else ''}"""
+
+    (turn, ledger, lines, move), model = await ask_ai(
+        pitch_system_prompt(), prompt,
+        lambda raw: build_answer(raw, pitch, heard, latest, founder_text, list(DRAGON_PERSONAS), target, final, hindi),
+    )
+    turn["assessment"]["numbers"] = named_checks(turn["project"], ledger)
+    speaker = MIRA if voice else DRAGON_PERSONAS[turn["speaker_id"]]["name"]
+    answer = f"{turn['reply']}\n{turn['question']}".strip()
+    return {
+        "turn": turn, "model": model, "lines": lines, "move": move, "speaker": speaker, "answer": answer,
+        "pitch": {**remember(pitch, turn, ledger, speaker, answer), "plan": turn["plan"]},
+        "receipt": classes.receipt(pitch["pitch_id"], turn, founder_text) if classes and final and pitch["pitch_id"] else None,
+    }
+
+
+def seal_pitch(pitch: Dict[str, Any]) -> Dict[str, str]:
+    return signer.seal("memory", {k: pitch[k] for k in new_pitch()})
+
+
+async def save_pitch(pitch: Dict[str, Any], history: List[Message], votes: List[Dict[str, Any]]):
+    await save_session_to_supabase(pitch["pitch_id"], [m.model_dump() for m in history], {
+        "project": pitch["project"], "assessment": assess(pitch), "votes": votes, "numbers": view(pitch["ledger"]),
+    })
+
+
+@app.post("/api/pitch", dependencies=[Depends(limit_ai)])
+async def pitch(req: PitchRequest, background: BackgroundTasks):
+    """One typed turn: the founder writes and one Dragon answers. With final=true, all six vote."""
+    text = req.text.strip()
+    req.session_id = session_id = req.session_id or str(uuid.uuid4())
+    state, history = recall(req)
+    open_tasks = [t for t in req.open_tasks if digest("task", t) in state["tasks"]]
+    if text:
+        history.append(Message(role="founder", speaker="Founder", content=text))
+    if not any(m.role == "founder" for m in history):
+        raise HTTPException(status_code=422, detail="Pitch your project before asking for a verdict.")
+
+    heard = hear(state, text) if text else Heard(state["ledger"])
+    if not heard.ask_ai and not req.final:
+        # Only a number was asked for or changed. The calculator answers, so this costs nothing.
+        answer = f"{heard.line}\n{heard.question}".strip()
+        state = {**state, "ledger": heard.ledger, "said": [*state["said"], said_by(MIRA, answer)][-120:]}
+        history.append(Message(role="dragon", speaker=MIRA, content=answer))
+        background.add_task(save_pitch, state, history, [])
+        return {
+            "session_id": session_id, "model": "calculator", "receipt": None, "memory": seal_pitch(state), "kind": "numbers",
+            "speaker_id": "mira", "reply": heard.line or heard.question, "question": heard.question if heard.line else "", "key_terms": [],
+            "project": state["project"], "assessment": assess(state), "plan": None, "votes": [],
+            "calculator": "", "ledger": view(state["ledger"]), "show_report": heard.report,
+        }
     try:
-        turn, model = await ask_ai(
-            pitch_system_prompt(), prompt,
-            lambda raw: build_turn(raw, memory["project"], memory["pillars"], founder_text, list(DRAGON_PERSONAS), target, req.final),
-        )
+        done = await direct(state, history, heard, req.dragon_id, req.final or heard.final, open_tasks)
     except AIUnavailable as e:
         raise ai_error(e)
 
-    session_id = req.session_id or str(uuid.uuid4())
-    speaker = DRAGON_PERSONAS[turn["speaker_id"]]["name"]
-    answer = f"{turn['reply']}\n{turn['question']}".strip()
-    transcript = [m.model_dump() for m in history] + [{"role": "dragon", "speaker": speaker, "content": answer}]
-    background.add_task(save_session_to_supabase, session_id, transcript, {
-        "project": turn["project"], "assessment": turn["assessment"], "votes": turn["votes"],
-    })
-    receipt = classes.receipt(session_id, turn, founder_text) if classes and req.final else None
-    sealed = signer.seal("memory", {
-        "pitch_id": session_id,
-        "project": turn["project"],
-        "pillars": turn["assessment"]["pillars"],
-        "said": [*memory["said"], dragon_said(speaker, answer)][-120:],
-        "tasks": list(dict.fromkeys([*memory["tasks"], *(digest("task", s["task"]) for s in turn["plan"]["next_steps"])]))[-60:],
-    })
-    return {"session_id": session_id, "model": model, "receipt": receipt, "memory": sealed, **turn}
+    history.append(Message(role="dragon", speaker=done["speaker"], content=done["answer"]))
+    background.add_task(save_pitch, done["pitch"], history, done["turn"]["votes"])
+    return {
+        "session_id": session_id, "model": done["model"], "receipt": done["receipt"], "memory": seal_pitch(done["pitch"]), "kind": "turn",
+        "calculator": " ".join(p for p in (heard.line, *done["lines"]) if p), "ledger": view(done["pitch"]["ledger"]), **done["turn"],
+    }
+
+
+class NumbersRequest(BaseModel):
+    """The buttons beside the numbers. They do the same as saying it."""
+
+    action: Literal["edit", "undo", "discard", "accept", "offer_yes", "offer_no"]
+    edits: List[Edit] = Field(default_factory=list, max_length=6)
+    what_if: bool = False
+    revision: int = Field(ge=0)  # what the founder was looking at
+    session_id: str = Field(pattern=r"^[0-9a-f-]{36}$")
+    memory: Optional[Sealed] = None
+    history: List[Message] = Field(default_factory=list, max_length=0)
+
+
+def change_numbers(ledger: Dict[str, Any], req: NumbersRequest) -> Dict[str, Any]:
+    if req.revision != ledger["revision"]:
+        raise HTTPException(status_code=409, detail="The numbers have changed since then. Look at them again, then try once more.")
+    try:
+        return {
+            "edit": lambda: apply_edits(ledger, req.edits, req.what_if, again=True), "undo": lambda: undo(ledger), "discard": lambda: discard(ledger),
+            "accept": lambda: accept(ledger), "offer_yes": lambda: answer_offer(ledger, True), "offer_no": lambda: answer_offer(ledger, False),
+        }[req.action]()
+    except LedgerError as problem:
+        raise HTTPException(status_code=422, detail=str(problem))
+
+
+@app.post("/api/numbers", dependencies=[Depends(limit_classes)])
+def numbers(req: NumbersRequest):
+    state, _ = recall(req)
+    state["ledger"] = change_numbers(state["ledger"], req)
+    return {"memory": seal_pitch(state), "ledger": view(state["ledger"]), "assessment": assess(state), "project": {**state["project"], **project_numbers(state["ledger"])}}
 
 
 @app.post("/api/explain", dependencies=[Depends(limit_ai)])
@@ -947,6 +1019,13 @@ def team_report(code: str, team_id: uuid.UUID, desk=Depends(class_desk), key: st
 def delete_team(code: str, team_id: uuid.UUID, desk=Depends(class_desk), key: str = Depends(teacher_key)):
     desk.remove_team(code, key, str(team_id))
     return {"deleted": True}
+
+
+# -----------------------------------------------------------------------------
+# Voice calls with Mira. Everything else works without them.
+# -----------------------------------------------------------------------------
+voice = voice_routes(sys.modules[__name__], open_rooms(private_database), secret)
+app.include_router(voice)
 
 
 if __name__ == "__main__":

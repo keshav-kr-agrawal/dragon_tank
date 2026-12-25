@@ -3,9 +3,10 @@ import { ChevronDown, RotateCw, X } from 'lucide-react'
 import type { Assessment, NextStep, Note, Plan, Session } from './types'
 import { EVIDENCE_LABEL, openSteps, PILLARS } from './types'
 import KitPage from './KitPage'
+import NumbersPage, { storyLines, type NumbersProps } from './NumbersPage'
 import { IconSend } from '../IshaanIcons'
 
-export type NotebookTab = 'notes' | 'plan' | 'score' | 'kit'
+export type NotebookTab = 'notes' | 'plan' | 'score' | 'numbers' | 'kit'
 
 interface NotebookProps {
   tab: NotebookTab
@@ -26,6 +27,7 @@ interface NotebookProps {
   busy: boolean
   scores: number[]
   assessment: Assessment | null
+  numbers: NumbersProps
   kit: React.ComponentProps<typeof KitPage>
   onClose: () => void
 }
@@ -34,6 +36,7 @@ const TABS: { id: NotebookTab; label: string }[] = [
   { id: 'notes', label: 'Notes' },
   { id: 'plan', label: 'To do' },
   { id: 'score', label: 'Score' },
+  { id: 'numbers', label: 'Numbers' },
   { id: 'kit', label: 'My pitch' }
 ]
 
@@ -42,7 +45,7 @@ export default function Notebook(props: NotebookProps) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-white text-ink">
       <div className="flex items-center gap-1 border-b border-line px-3 pt-1">
-        <div role="tablist" aria-label="Notebook" className="flex flex-1">
+        <div role="tablist" aria-label="Notebook" className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -50,8 +53,10 @@ export default function Notebook(props: NotebookProps) {
               id={`tab-${t.id}`}
               aria-selected={tab === t.id}
               aria-controls="notebook-page"
+              data-stage-thing={`${t.label} tab`}
+              data-stage-label={t.label}
               onClick={() => onTab(t.id)}
-              className={`-mb-px border-b-2 px-2.5 py-3 text-sm sm:px-3 font-semibold transition-colors ${
+              className={`shrink-0 border-b-2 px-2 py-3 text-sm sm:px-3 font-semibold transition-colors ${
                 tab === t.id
                   ? 'border-ink text-ink'
                   : 'border-transparent text-muted hover:text-ink'
@@ -70,6 +75,7 @@ export default function Notebook(props: NotebookProps) {
         {tab === 'notes' && <NotesPage {...props} />}
         {tab === 'plan' && <PlanPage {...props} />}
         {tab === 'score' && <ScorePage {...props} />}
+        {tab === 'numbers' && <NumbersPage {...props.numbers} />}
         {tab === 'kit' && <KitPage {...props.kit} />}
       </div>
     </div>
@@ -482,7 +488,9 @@ function Test({
 // -----------------------------------------------------------------------------
 const TONE = { good: 'text-emerald-800', warn: 'text-amber-800', bad: 'text-red-800' }
 
-function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
+function ScorePage({ assessment, onTerm, scores, plan, tests, numbers }: NotebookProps) {
+  const story = numbers.ledger ? storyLines(numbers.ledger) : []
+  const experiment = openSteps({ plan, tests })[0]
   if (!assessment) {
     return (
       <EmptyPage
@@ -493,7 +501,7 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
   }
   return (
     <div data-explainable className="min-h-0 flex-1 space-y-6 overflow-y-auto py-5 px-6 text-[15px] leading-relaxed text-ink">
-      <div>
+      <div data-stage-thing="Report">
         <p className="flex items-baseline gap-2">
           <span className="font-display text-7xl font-bold leading-none text-ink">{assessment.score}</span>
           <span className="text-muted">out of 100</span>
@@ -508,6 +516,17 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
           </p>
         )}
       </div>
+
+      {plan && (
+        <section className="border-t border-line pt-4">
+          <h3 className="font-display text-xl font-semibold">In short</h3>
+          <dl className="mt-2 space-y-2.5">
+            <Short title="Strongest point">{plan.strongest_point || 'Nothing proved yet.'}</Short>
+            {plan.red_flags[0] && <Short title="Weakest point">{plan.red_flags[0]}</Short>}
+            {experiment && <Short title="Test this next">{experiment.task}{experiment.done_when && `. Result to look for: ${experiment.done_when}`}</Short>}
+          </dl>
+        </section>
+      )}
 
       {PILLARS.map(({ id, label, question }) => {
         const pillar = assessment.pillars[id]
@@ -536,6 +555,29 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
         )
       })}
 
+      {plan?.contradictions && plan.contradictions.length > 0 && (
+        <section className="border-t border-line pt-4">
+          <h3 className="font-display text-xl font-semibold">These do not fit together</h3>
+          <ul className="mt-2 space-y-3">
+            {plan.contradictions.map((c) => (
+              <li key={c.first + c.later}>
+                <p>“{c.first}” and “{c.later}”</p>
+                {c.why && <p className="mt-0.5 text-muted">{c.why}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {story.length > 0 && (
+        <section className="border-t border-line pt-4">
+          <h3 className="font-display text-xl font-semibold">How your plan changed</h3>
+          <dl className="mt-2 space-y-2.5">
+            {story.map((s) => <Short key={s.title} title={s.title}>{s.text}</Short>)}
+          </dl>
+        </section>
+      )}
+
       <section className="border-t border-line pt-4">
         <h3 className="font-display text-xl font-semibold">Your numbers</h3>
         {assessment.numbers.length === 0 ? (
@@ -560,6 +602,15 @@ function ScorePage({ assessment, onTerm, scores }: NotebookProps) {
           </ul>
         )}
       </section>
+    </div>
+  )
+}
+
+function Short({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-[13px] font-semibold text-muted">{title}</dt>
+      <dd>{children}</dd>
     </div>
   )
 }

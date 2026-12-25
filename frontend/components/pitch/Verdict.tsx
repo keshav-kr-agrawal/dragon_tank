@@ -4,6 +4,7 @@ import type { Message, Session, Vote } from './types'
 import { DECISION_LABEL, EVIDENCE_LABEL, openSteps, PILLARS } from './types'
 import { DragonAvatar, VOTE_MOOD } from './DragonFace'
 import { dragonById } from './dragons'
+import { storyLines } from './NumbersPage'
 import SubmitToClass from '../classes/SubmitToClass'
 import { shareVerdict } from './share'
 import { pitchName } from './storage'
@@ -134,6 +135,19 @@ export function PrintReport({ session }: { session: Session }) {
         </>
       )}
 
+      {session.ledger && storyLines(session.ledger).length > 0 && (
+        <>
+          <Heading>How the plan changed</Heading>
+          {storyLines(session.ledger).map((s) => <p key={s.title} className="mb-1"><strong>{s.title}.</strong> {s.text}</p>)}
+        </>
+      )}
+      {plan?.contradictions && plan.contradictions.length > 0 && (
+        <>
+          <Heading>What does not fit together</Heading>
+          {plan.contradictions.map((c) => <p key={c.first + c.later} className="mb-1">“{c.first}” and “{c.later}” {c.why}</p>)}
+        </>
+      )}
+
       <Heading>What each Dragon decided</Heading>
       {verdict.votes?.map((v) => (
         <p key={v.dragon_id} className="mb-2 break-inside-avoid">
@@ -183,7 +197,7 @@ export function PrintReport({ session }: { session: Session }) {
       <Heading>Full conversation</Heading>
       {messages.filter((m) => !m.votes).map((m) => (
         <p key={m.id} className="mb-2 whitespace-pre-line">
-          <strong>{m.role === 'founder' ? 'Student' : dragonById(m.dragonId).name}:</strong> {m.content} {m.question}
+          <strong>{m.role === 'founder' ? 'Student' : dragonById(m.dragonId).name}:</strong> {m.calculator} {m.content} {m.question}
         </p>
       ))}
       <p className="mt-6 text-sm">

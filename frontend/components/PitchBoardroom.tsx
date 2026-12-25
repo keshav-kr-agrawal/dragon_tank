@@ -1,21 +1,24 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, NotebookPen, Plus, X } from 'lucide-react'
+import { ArrowLeft, Mic, NotebookPen, Plus, X } from 'lucide-react'
 import { IconMic, IconSend } from './IshaanIcons'
-import { askExplain, askKit, sendPitch } from './pitch/api'
+import { askExplain, askKit, changeNumbers, sendPitch } from './pitch/api'
 import { DragonAvatar, Mood } from './pitch/DragonFace'
 import DragonPanel from './pitch/DragonPanel'
-import { dragonById, firstName } from './pitch/dragons'
+import { DRAGON_FOCUS, dragonById, firstName, MIRA } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
 import Notebook, { NotebookTab } from './pitch/Notebook'
+import { NumbersStrip, OfferCard } from './pitch/NumbersPage'
 import PitchBuilder from './pitch/PitchBuilder'
 import SelectionMenu from './pitch/SelectionMenu'
 import { loadPitch, savePitch } from './pitch/storage'
-import { Assessment, emptySession, ExplainMode, Message, newId, Note, PILLARS, Session } from './pitch/types'
+import { Assessment, emptySession, ExplainMode, Message, newId, newSessionId, Note, NumbersAction, PILLARS, Room, Session } from './pitch/types'
 import { joinedClass } from './classes/data'
 import { useSpeech } from './pitch/useSpeech'
 import Verdict, { PrintReport } from './pitch/Verdict'
+import { Language, useVoiceCall, VOICE_ENABLED } from './voice/useVoiceCall'
+import { CallProblem, StartCall, VoiceBar } from './voice/VoiceBar'
 
 const SAMPLE_PITCHES = [
   {
@@ -45,6 +48,19 @@ function compare(before: Assessment | null, after: Assessment): Message['change'
     by: Math.round(((after.pillars[id].score ?? 0) - (before?.pillars[id].score ?? 0)) * 10) / 10
   })).filter((m) => m.by !== 0)
   return { from: before?.score ?? null, to: after.score, moved: before ? moved : [] }
+}
+
+/** What was said in a call, as messages of the conversation */
+function callMessages(room: Room, score: number | null): Message[] {
+  return room.spoken.map((m) => {
+    const change = m.score !== undefined && !m.votes ? { from: score, to: m.score, moved: [] } : undefined
+    score = m.score ?? score
+    return {
+      id: m.id, role: m.role, content: m.content, change, view: m.view,
+      ...(m.role === 'dragon' ? { dragonId: MIRA.id } : {}),
+      ...(m.votes ? { votes: m.votes, score: m.score, verdict: m.verdict } : {})
+    }
+  })
 }
 
 const moodOf = (message?: Message): Mood => {
@@ -80,11 +96,15 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   const [hinglish, setHinglish] = useState(false)
   const [kitStatus, setKitStatus] = useState<'idle' | 'loading'>('idle')
   const [kitError, setKitError] = useState('')
+  const [numbersStatus, setNumbersStatus] = useState({ busy: false, error: '' })
+  const [offeringCall, setOfferingCall] = useState(false)
 
   const floorRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const generation = useRef(0) // answers that arrive after leaving this pitch are ignored
   const speech = useSpeech(setText)
+  const beforeCall = useRef<Session | null>(null)
+  const callLanguage = useRef<Language>('en')
 
   const { messages, assessment, plan, notes } = session
   const answers = messages.filter((m) => m.role === 'founder').length
@@ -93,6 +113,47 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   const lastReply = latest?.role === 'dragon' ? latest : undefined
   const latestVotes = lastReply?.votes ?? []
   const lastVerdictId = [...messages].reverse().find((m) => m.votes)?.id
+
+  // During a call the server holds the pitch. The page adds what was said to the messages from before the call.
+  const showRoom = (room: Room, showNumbers: boolean) => {
+    const before = beforeCall.current
+    if (!before) return
+    const scored = room.spoken.filter((m) => m.score !== undefined).map((m) => m.score!)
+    setSession((s) => ({
+      ...s,
+      sessionId: room.session_id,
+      messages: [...before.messages, ...callMessages(room, before.assessment?.score ?? null)],
+      project: room.project,
+      assessment: room.assessment.judged ? room.assessment : s.assessment,
+      plan: room.plan ?? s.plan,
+      scores: [...before.scores, ...scored],
+      receipt: room.receipt ?? s.receipt,
+      memory: room.memory,
+      ledger: showNumbers ? room.ledger : s.ledger
+    }))
+  }
+  const openPage = (page: NotebookTab) => {
+    setTab(page)
+    // On a phone the numbers are in the strip already, so the conversation stays in view
+    if (page !== 'numbers' || window.matchMedia('(min-width: 1024px)').matches) setNotebookOpen(true)
+  }
+  const call = useVoiceCall({ session, onRoom: showRoom, onOpen: openPage })
+  // When a call ends, the conversation says why. On a phone the notebook would hide that.
+  useEffect(() => {
+    if (!call.active) setNotebookOpen(false)
+  }, [call.active])
+  const startCall = (language: Language = callLanguage.current) => {
+    if (waiting || numbersStatus.busy || call.active) return
+    speech.stop()
+    setTimeout(() => window.getSelection()?.removeAllRanges(), 400) // the second click of a double click selects text
+    callLanguage.current = language
+    beforeCall.current = session
+    setOfferingCall(false)
+    setBuilding(false)
+    setError(null)
+    setRevealed(Infinity)
+    void call.start(language)
+  }
 
   useEffect(() => {
     const saved = pitchId ? loadPitch(pitchId) : undefined
@@ -115,7 +176,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
 
   // Remember the pitch, and give it an address so a refresh comes back here
   useEffect(() => {
-    if (!loaded || !session.messages.length) return
+    if (!loaded || !session.messages.some((m) => m.role === 'founder')) return
     savePitch(session)
     const address = `?view=pitch&id=${session.id}`
     if (window.location.search !== address) window.history.replaceState({}, '', address)
@@ -181,9 +242,20 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   const pitch = async (words: string, options: { final?: boolean; test?: Session['tests'][number] } = {}) => {
     const said = words.trim()
     const final = Boolean(options.final)
-    if (waiting || (!final && !said)) return
+    if (waiting || numbersStatus.busy || (!final && !said)) return
     speech.stop()
     setError(null)
+    if (call.active) {
+      // In a call Mira answers typed words too. They go the same way as spoken ones, so nothing is answered twice.
+      try {
+        await call.send(final ? 'Give me the final verdict.' : said)
+        if (said === text.trim()) setText('')
+        if (options.test) setSession((s) => ({ ...s, tests: [...s.tests, options.test!] }))
+      } catch {
+        setError({ message: 'That could not be sent to Mira. Please try again.', final })
+      }
+      return
+    }
     setBuilding(false)
     setNotebookOpen(false)
     setRevealed(Infinity)
@@ -206,10 +278,13 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
         content: turn.reply,
         question: turn.question,
         terms: turn.key_terms,
+        calculator: turn.calculator || undefined,
         ...(turn.votes.length
           ? { votes: turn.votes, score: turn.assessment.score, verdict: turn.assessment.verdict }
-          : { change: compare(before.assessment, turn.assessment) })
+          : turn.kind === 'turn' ? { change: compare(before.assessment, turn.assessment) } : {})
       }
+      const judged = turn.kind === 'turn'
+      const newNumbers = turn.ledger.revision !== (before.ledger?.revision ?? 0)
       setTypingId(reply.id)
       if (turn.votes.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setRevealed(0)
       setSession((s) => ({
@@ -217,14 +292,17 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
         sessionId: turn.session_id,
         messages: [...s.messages, reply],
         project: turn.project,
-        assessment: turn.assessment,
-        plan: turn.plan,
-        scores: [...s.scores, turn.assessment.score],
+        assessment: turn.assessment.judged ? turn.assessment : s.assessment,
+        plan: turn.plan ?? s.plan,
+        scores: judged ? [...s.scores, turn.assessment.score] : s.scores,
         receipt: final ? turn.receipt : s.receipt,
         memory: turn.memory,
+        ledger: turn.ledger,
         tests: options.test ? [...s.tests, options.test] : s.tests
       }))
-      if (!before.notes.length) setTab(final ? 'score' : 'plan')
+      if (turn.show_report) openNotebook('score')
+      else if (turn.votes.length ? !before.notes.length : newNumbers || !judged) setTab(turn.votes.length ? 'score' : 'numbers')
+      else if (!before.notes.length) setTab('plan')
     } catch (e) {
       if (run !== generation.current) return
       // Nothing is lost: the words go back into the box
@@ -235,6 +313,30 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
       setError({ message: (e as Error).message, final })
     } finally {
       if (run === generation.current) setWaiting(null)
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // The calculator's buttons
+  // ---------------------------------------------------------------------------
+  const editNumbers = async (change: NumbersAction) => {
+    if (waiting || numbersStatus.busy) return
+    const run = generation.current
+    setNumbersStatus({ busy: true, error: '' })
+    try {
+      if (call.active) await call.changeNumbers(change)
+      else {
+        const sessionId = session.sessionId ?? newSessionId()
+        const done = await changeNumbers({ ...session, sessionId }, change)
+        if (run !== generation.current) return
+        setSession((s) => ({
+          ...s, sessionId, memory: done.memory, ledger: done.ledger, project: done.project,
+          assessment: done.assessment.judged ? done.assessment : s.assessment
+        }))
+      }
+      if (run === generation.current) setNumbersStatus({ busy: false, error: '' })
+    } catch (e) {
+      if (run === generation.current) setNumbersStatus({ busy: false, error: (e as Error).message })
     }
   }
 
@@ -312,6 +414,10 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
     }
   }
 
+  const offer = session.ledger?.offers.at(-1)
+  const hasNumbers = Object.values((session.ledger?.preview ?? session.ledger?.baseline)?.values ?? {}).some((v) => v !== null)
+  const busy = !!waiting || numbersStatus.busy
+
   return (
     <>
       <PrintReport session={session} />
@@ -326,6 +432,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
           {assessment && (
             <button
               onClick={() => openNotebook('score')}
+              data-stage-thing="Score tab"
               aria-label={`Your score is ${assessment.score} out of 100. See why`}
               className="flex items-baseline gap-1 rounded-xl px-2.5 py-1 hover:bg-surface sm:ml-2"
             >
@@ -342,7 +449,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
             )}
             <button
               onClick={() => pitch('', { final: true })}
-              disabled={!hasPitched || !!waiting}
+              disabled={!hasPitched || busy || call.phase === 'connecting'}
               title={hasPitched ? 'All six Dragons vote: in or out' : 'Pitch first'}
               className="btn-primary !px-3.5 !py-2.5 !text-sm"
             >
@@ -356,7 +463,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
 
         <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_470px]">
           <main className="flex min-h-0 min-w-0 flex-col">
-            <DragonPanel
+            {call.active ? <VoiceBar call={call} view={lastReply?.view} /> : <DragonPanel
               target={target}
               onTarget={(id) => {
                 setTarget(id)
@@ -366,18 +473,20 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               speaker={lastReply?.dragonId}
               speakerMood={moodOf(lastReply)}
               votes={waiting ? [] : latestVotes.slice(0, revealed)}
-            />
+            />}
+            {session.ledger && hasNumbers && <NumbersStrip ledger={session.ledger} onOpen={() => openNotebook('numbers')} />}
 
             {/* The floor */}
             <div ref={floorRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
               <div className="mx-auto max-w-2xl space-y-7">
-                {loaded && !hasPitched && !waiting &&
+                {loaded && !hasPitched && !waiting && !call.active && !offeringCall &&
                   (building ? (
                     <PitchBuilder onDone={(p) => void pitch(p)} onCancel={() => setBuilding(false)} />
                   ) : (
                     <Opening
                       onBuild={() => setBuilding(true)}
                       onType={() => inputRef.current?.focus()}
+                      onCall={VOICE_ENABLED ? () => setOfferingCall(true) : undefined}
                       onSample={(sample) => {
                         setText(sample)
                         inputRef.current?.focus()
@@ -414,7 +523,30 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                   )
                 })}
 
-                {answers >= 4 && lastReply && !lastReply.votes && !waiting && (
+                {offer?.status === 'open' && !waiting && <OfferCard offer={offer} busy={busy} onChange={(c) => void editNumbers(c)} />}
+
+                {offeringCall && !call.active && (
+                  <StartCall
+                    call={call}
+                    onStart={startCall}
+                    onClose={() => {
+                      setOfferingCall(false)
+                      setTimeout(() => inputRef.current?.focus())
+                    }}
+                  />
+                )}
+                {!offeringCall && (
+                  <CallProblem
+                    call={call}
+                    onRetry={() => startCall()}
+                    onClose={() => {
+                      call.dismiss()
+                      inputRef.current?.focus()
+                    }}
+                  />
+                )}
+
+                {answers >= 4 && lastReply && !lastReply.votes && !waiting && !call.active && (
                   <p className="border-t border-line pt-4 text-[15px] text-muted">
                     The Dragons have heard enough to vote.{' '}
                     <button onClick={() => pitch('', { final: true })} className="py-1 font-semibold underline underline-offset-4">
@@ -450,8 +582,11 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
             {!(building && !hasPitched) && (
               <div className="shrink-0 px-3 pb-3 pt-1 sm:px-8">
                 <div className="mx-auto max-w-2xl">
-                  {(target || (lastReply?.question && !waiting)) && (
+                  {!call.active && (target || (!waiting && (lastReply?.question || (VOICE_ENABLED && hasPitched && !offeringCall)))) && (
                     <div className="-mx-3 mb-2 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+                      {VOICE_ENABLED && hasPitched && !waiting && !offeringCall && (
+                        <button onClick={() => setOfferingCall(true)} className="chip"><Mic size={15} /> Talk to Mira</button>
+                      )}
                       {target && (
                         <button onClick={() => setTarget(null)} className="chip !border-ink">
                           To {firstName(target)} <X size={14} aria-label="Remove" />
@@ -478,7 +613,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                     </div>
                   )}
                   <div className="flex items-end gap-1 rounded-2xl border border-[#8A919E] bg-white p-1.5 focus-within:border-ink focus-within:ring-1 focus-within:ring-ink">
-                    {speech.supported && (
+                    {speech.supported && !call.active && (
                       <button
                         onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
                         aria-label={speech.listening ? 'Stop voice typing' : 'Speak your pitch'}
@@ -503,12 +638,12 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                           void pitch(text)
                         }
                       }}
-                      placeholder={speech.listening ? 'Listening…' : messages[messages.length - 1]?.votes ? 'Add proof or ask why…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
+                      placeholder={call.active ? 'Or type to Mira…' : speech.listening ? 'Listening…' : messages[messages.length - 1]?.votes ? 'Add proof or ask why…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
                       className="max-h-[180px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-muted"
                     />
                     <button
                       onClick={() => pitch(text)}
-                      disabled={!text.trim() || !!waiting}
+                      disabled={!text.trim() || busy || call.phase === 'connecting' || call.phase === 'reconnecting'}
                       aria-label="Send"
                       className="rounded-xl bg-ink p-3.5 text-white hover:bg-[#33373F] disabled:bg-line disabled:text-muted"
                     >
@@ -534,7 +669,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
           )}
           <aside
             aria-label="Notebook"
-            className={`fixed inset-x-0 bottom-0 z-50 h-[82dvh] overflow-hidden rounded-t-2xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:border-l lg:border-line lg:transition-none ${
+            className={`fixed inset-x-0 bottom-0 z-50 ${call.active ? 'h-[calc(100dvh-10rem)]' : 'h-[82dvh]'} overflow-hidden rounded-t-2xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:border-l lg:border-line lg:transition-none ${
               notebookOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
             }`}
           >
@@ -553,7 +688,8 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               plan={plan}
               tests={session.tests}
               onReport={(task, result) => void pitch(`I did this test: ${task}\nWhat happened: ${result}`, { test: { task, result } })}
-              busy={!!waiting}
+              busy={busy}
+              numbers={{ ledger: session.ledger, ...numbersStatus, busy, onChange: (c) => void editNumbers(c) }}
               assessment={assessment}
               scores={session.scores}
               kit={{
@@ -576,10 +712,12 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
 }
 
 function Opening({
-  onBuild, onType, onSample
+  onBuild, onType, onCall, onSample
 }: {
   onBuild: () => void
   onType: () => void
+  /** Only where voice calls are switched on */
+  onCall?: () => void
   onSample: (text: string) => void
 }) {
   const [className, setClassName] = useState('')
@@ -594,7 +732,8 @@ function Opening({
         One Dragon answers at a time and goes for the weak spot. You start at zero and earn points with proof.
       </p>
       <div className="mt-6 flex flex-wrap gap-2.5">
-        <button onClick={onBuild} className="btn-primary">Help me pitch, 5 questions</button>
+        {onCall && <button onClick={onCall} className="btn-primary"><Mic size={17} /> Pitch out loud to Mira</button>}
+        <button onClick={onBuild} className={onCall ? 'btn-secondary' : 'btn-primary'}>Help me pitch, 5 questions</button>
         <button onClick={onType} className="btn-secondary">I’ll type it myself</button>
       </div>
       <p className="mt-9 text-[15px] text-muted">Just looking? Try one of these:</p>
@@ -645,7 +784,11 @@ function DragonReply({
     <article className="flex gap-3 sm:gap-4">
       <DragonAvatar id={message.dragonId ?? ''} mood={moodOf(message)} />
       <div className="min-w-0 flex-1 text-base leading-relaxed">
-        <p className="mb-1 font-semibold">{dragonById(message.dragonId).name}</p>
+        <p className="mb-1 font-semibold">
+          {dragonById(message.dragonId).name}
+          {message.view && DRAGON_FOCUS[message.view] && <span className="font-normal text-muted"> tests {DRAGON_FOCUS[message.view].tests.toLowerCase()}</span>}
+        </p>
+        {message.calculator && <p data-explainable className="mb-2 border-l-[3px] border-marigold pl-3 font-semibold">{message.calculator}</p>}
         <div data-explainable>
           <p className="whitespace-pre-line">
             <ExplainableText text={message.content.slice(0, shown)} terms={message.terms} onTerm={onTerm} />

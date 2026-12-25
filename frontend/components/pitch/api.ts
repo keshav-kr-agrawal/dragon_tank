@@ -1,4 +1,4 @@
-import type { Explanation, ExplainMode, Kit, Message, Project, Session, TurnResponse } from './types'
+import type { Explanation, ExplainMode, Kit, Message, NumbersAction, NumbersResponse, Project, Session, TurnResponse } from './types'
 import { openSteps } from './types'
 import { dragonById } from './dragons'
 
@@ -27,7 +27,7 @@ export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string
 
 const post = <T,>(path: string, body: unknown) => request<T>('POST', path, body)
 
-function toHistory(messages: Message[]) {
+export function toHistory(messages: Message[]) {
   // The first pitch always goes along, so the Dragons never forget what the project is
   const kept = messages.length > 80 ? [messages[0], ...messages.slice(-79)] : messages
   return kept.map((m) => ({
@@ -48,6 +48,15 @@ export function sendPitch(session: Session, text: string, dragonId: string | nul
     open_tasks: openSteps(session).map((s) => s.task).slice(0, 10)
   })
 }
+
+/** The buttons beside the numbers. They do the same as saying it. */
+export const changeNumbers = (session: Pick<Session, 'memory' | 'ledger'> & { sessionId: string }, change: NumbersAction) =>
+  post<NumbersResponse>('/api/numbers', {
+    ...change,
+    revision: session.ledger?.revision ?? 0,
+    session_id: session.sessionId,
+    memory: session.memory
+  })
 
 export const askKit = (session: Session) =>
   post<Kit>('/api/kit', { history: toHistory(session.messages), project: session.project })

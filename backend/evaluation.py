@@ -217,8 +217,11 @@ def _votes(raw: Any, score: int, dragon_ids: List[str]) -> List[Dict[str, str]]:
 
 
 def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_text: str,
-               dragon_ids: List[str], target: Optional[str], final: bool) -> Dict[str, Any]:
-    """Validate one AI answer. Raises ValueError if there is no usable reply in it."""
+               dragon_ids: List[str], target: Optional[str], final: bool, verified: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Validate one AI answer. Raises ValueError if there is no usable reply in it.
+
+    `verified` are numbers from the calculator. They win over what the AI read.
+    """
     raw = _dict(raw)
     reply = _text(raw.get("reply"), 2500)
     if len(reply) < 20:
@@ -227,7 +230,7 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
     if speaker not in dragon_ids:
         speaker = "strategist"
 
-    project = merge_project(previous_project, raw.get("project"))
+    project = {**merge_project(previous_project, raw.get("project")), **(verified or {})}
     pillars = judge_pillars(previous_pillars, raw.get("pillars"), founder_text)
     summary = overall(pillars, project)
     question = "" if final else _text(raw.get("question"), 400)
@@ -245,6 +248,10 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
             steps.append({k: _text(item.get(k), 400) for k in ("task", "how", "done_when", "effort")})
     alternatives = [{"name": _text(a.get("name"), 80), "why": _text(a.get("why"), 250)}
                     for a in map(_dict, _list(raw.get("alternatives"))) if _text(a.get("name"))]
+    # Both statements must really be the founder's
+    contradictions = [c for c in ({k: _text(item.get(k), 240) for k in ("first", "later", "why")}
+                                  for item in map(_dict, _list(raw.get("contradictions"))))
+                      if c["why"] and _said_by_founder(c["first"], founder_text) and _said_by_founder(c["later"], founder_text)]
 
     return {
         "speaker_id": speaker,
@@ -264,6 +271,7 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
             "red_flags": [t for t in (_text(x, 300) for x in _list(raw.get("red_flags"))) if t][:3],
             "next_steps": steps[:3],
             "alternatives": alternatives[:3],
+            "contradictions": contradictions[:3],
         },
         "votes": _votes(raw.get("votes"), summary["score"], dragon_ids) if final else [],
     }

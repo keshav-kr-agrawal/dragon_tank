@@ -42,6 +42,100 @@ export interface Plan {
   red_flags: string[]
   next_steps: NextStep[]
   alternatives: { name: string; why: string }[]
+  /** Two things the founder said that cannot both be true, in their own words */
+  contradictions?: { first: string; later: string; why: string }[]
+}
+
+// -----------------------------------------------------------------------------
+// The calculator. Money is in paise. The server does the arithmetic, the page only draws it.
+// -----------------------------------------------------------------------------
+export type Field = 'price' | 'ingredients' | 'delivery' | 'other' | 'volume' | 'fixed'
+export type Values = Record<Field, number | null>
+
+export interface Results {
+  missing: Field[]
+  contribution: number | null
+  margin: string | null
+  margin_note: 'zero_price' | null
+  monthly: number | null
+  break_even: number | null
+  break_even_note: 'unknown' | 'no_fixed' | 'never' | null
+}
+
+export interface Sheet {
+  values: Values
+  result: Results
+}
+
+export interface Change {
+  field: Field
+  from: number | null
+  to: number | null
+}
+
+export interface Offer {
+  amount: number
+  equity: string
+  pre: number
+  post: number
+  why: string
+  status: 'open' | 'accepted' | 'declined' | 'countered' | 'replaced'
+  round: number
+}
+
+export interface Ledger {
+  revision: number
+  baseline: Sheet
+  /** An open what-if. The saved plan does not change until it is kept. */
+  preview: (Sheet & { steps: number }) | null
+  history: { revision: number; kind: 'accepted' | 'preview' | 'undone' | 'discarded' | 'kept'; changes: Change[]; contribution: number | null }[]
+  can_undo: boolean
+  ask: { amount: number; equity: string; pre: number; post: number } | null
+  offers: Offer[]
+  question: string
+  story: {
+    first: Sheet | null
+    crises: {
+      shock: Change[]
+      shock_result: Results
+      response: Change[]
+      response_result: Results | null
+      ending: 'kept' | 'discarded' | 'undone' | 'open'
+    }[]
+    final: Sheet
+  }
+}
+
+export interface NumbersAction {
+  action: 'edit' | 'undo' | 'discard' | 'accept' | 'offer_yes' | 'offer_no'
+  edits?: { field: Field; value: number }[]
+  what_if?: boolean
+}
+
+export interface NumbersResponse {
+  memory: Receipt
+  ledger: Ledger
+  assessment: Assessment
+  project: Project
+}
+
+/** What the server knows about a voice call */
+export interface Room extends NumbersResponse {
+  session_id: string
+  generation: number
+  live: boolean
+  spoken: {
+    id: string
+    role: 'founder' | 'dragon'
+    speaker: string
+    content: string
+    view?: string
+    score?: number
+    votes?: Vote[]
+    verdict?: string
+  }[]
+  plan: Plan | null
+  receipt: Receipt | null
 }
 
 export interface Vote {
@@ -61,8 +155,14 @@ export interface TurnResponse {
   key_terms: string[]
   project: Project
   assessment: Assessment
-  plan: Plan
+  /** Null when only the calculator answered */
+  plan: Plan | null
   votes: Vote[]
+  kind: 'turn' | 'numbers'
+  /** What the calculator found, said before the Dragon's reply */
+  calculator: string
+  ledger: Ledger
+  show_report?: boolean
   /** Signed copy of a final verdict, for submitting to a class. Null when classes are off. */
   receipt: Receipt | null
   /** Signed scores and facts. The server trusts only this, so it goes back with every message. */
@@ -78,6 +178,10 @@ export interface Message {
   id: string
   role: 'founder' | 'dragon'
   dragonId?: string
+  /** Mira spoke this in a call, testing what this Dragon tests */
+  view?: string
+  /** The calculator's sentence above a Dragon's reply */
+  calculator?: string
   content: string
   question?: string
   terms?: string[]
@@ -139,6 +243,7 @@ export interface Session {
   kitTurn?: number
   receipt?: Receipt | null
   memory?: Receipt
+  ledger?: Ledger
   /** Where the verdict was submitted, and which one */
   submission?: { code: string; className: string; team: string; signature: string }
 }
@@ -181,3 +286,9 @@ export const DECISION_LABEL: Record<Decision, string> = {
 /** Tests still to do: the plan, without what the student has already reported */
 export const openSteps = ({ plan, tests }: Pick<Session, 'plan' | 'tests'>) =>
   (plan?.next_steps ?? []).filter((s) => !tests.some((t) => t.task === s.task))
+
+/** Random number for a pitch. crypto.randomUUID is missing on plain http pages, such as a phone testing your laptop. */
+export function newSessionId() {
+  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`
+}

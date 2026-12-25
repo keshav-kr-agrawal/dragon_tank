@@ -1,0 +1,40 @@
+{
+  "stage": 1,
+  "id": "dragon_tank",
+  "moves": [
+    {
+      "id": "core.show",
+      "verb": "show",
+      "class": "look",
+      "args": [
+        {
+          "name": "target",
+          "enum": ["Contribution", "Margin", "Monthly", "Break-even", "Price", "Ingredients", "Delivery", "Other costs", "Orders", "Fixed costs", "Offer"]
+        }
+      ],
+      "say": "{show: Contribution} rings one number of the pitch."
+    },
+    {
+      "id": "tank.compare",
+      "class": "look",
+      "args": [{ "name": "revision", "type": "integer" }, { "name": "changed", "optional": true }]
+    },
+    {
+      "id": "tank.shock",
+      "class": "reversible",
+      "claims": ["I am opening the what-if"],
+      "args": [{ "name": "revision", "type": "integer" }]
+    },
+    {
+      "id": "tank.undo",
+      "class": "reversible",
+      "claims": ["I am closing the what-if"],
+      "args": [{ "name": "revision", "type": "integer" }, { "name": "how", "enum": ["back", "close"] }]
+    },
+    {
+      "id": "tank.report",
+      "class": "look",
+      "args": [{ "name": "revision", "type": "integer" }]
+    }
+  ]
+}

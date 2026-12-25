@@ -14,6 +14,8 @@ Dragon Tank is a learning tool. The Dragons are AI characters inspired by public
 - **Get a score that is hard to earn** (see below). Every reply shows what the answer did to the score.
 - **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The verdict can be shared as a picture, and the full report saved as a PDF.
 - **Get a pitch to present**: a one-minute script with a practice timer, a slide outline and three likely jury questions. It uses only what the student said. Missing facts are left as marked gaps, and any number the student never gave is flagged by code.
+- **See the numbers**: price, costs and orders on one page, with what-ifs beside the saved plan and an undo.
+- **Pitch out loud to Mira** (optional): a fictional AI investor who listens, answers aloud, can be interrupted, and points at the student's numbers while speaking. Built with [Voqalize](https://voqalize.com). Setup, privacy and a 90-second demo: [`docs/voqalize.md`](./docs/voqalize.md).
 - **Submit to a class** or hackathon with one press, and withdraw it later.
 - **Keep several projects**: the last 20 pitches are saved in this browser only, and can be continued or deleted on the home page.
 
@@ -87,12 +89,16 @@ FastAPI ── Gemini (several models) ── OpenAI if Gemini fails
    └─ Supabase (optional) stores sessions
 ```
 
-The backend keeps no session in memory. The browser sends the conversation with each request, so a dropped connection or a serverless restart cannot make the Dragons forget the project.
+For typing, the backend keeps no session. The browser sends the conversation with each request, so a dropped connection or a serverless restart cannot make the Dragons forget the project. Voice calls do need a room on the server: see [`docs/voqalize.md`](./docs/voqalize.md).
 
 | Path | What it does |
 |---|---|
 | `backend/server.py` | Dragons, prompts, AI calls, API |
 | `backend/evaluation.py` | Evidence rules, scores, arithmetic |
+| `backend/pitch.py` | One turn of a pitch, the same for typing and voice |
+| `backend/economics.py`, `backend/spoken.py` | The calculator, and finding numbers and commands in a sentence |
+| `backend/voice_api.py`, `backend/rooms.py` | Voice calls: start, rooms, worker endpoints |
+| `backend/voice.py` | The voice worker with Mira. Runs on its own |
 | `backend/classes.py` | Classes and their storage |
 | `backend/signing.py` | Signatures on scores and verdicts |
 | `backend/limits.py` | Request limits |
@@ -101,6 +107,9 @@ The backend keeps no session in memory. The browser sends the conversation with 
 | `frontend/components/HomePage.tsx` | Home page and calculator |
 | `frontend/components/PitchBoardroom.tsx` | Pitch room |
 | `frontend/components/pitch/` | Dragon drawings, notebook, word selection, guided pitch, verdict, share picture, saved pitches |
+| `frontend/components/voice/` | The call in the browser and Mira's screen actions |
+| `scene.json` | The plan of the screen actions |
+| `tests/voice/` | Whole calls in a real browser, without a Voqalize account |
 | `supabase/schema.sql` | Database setup |
 
 ## Before you launch

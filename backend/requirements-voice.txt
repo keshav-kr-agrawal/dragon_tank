@@ -1,0 +1,5 @@
+# Only for the computer that runs the voice worker (backend/voice.py). Needs Python 3.12 or newer.
+# These versions work in the same environment as requirements.txt. Vercel does not need them.
+voqalize-agent-sdk==0.18.0
+httpx==0.28.1
+python-dotenv==1.2.4

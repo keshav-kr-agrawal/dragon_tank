@@ -37,7 +37,8 @@ const LOOKS: Record<string, Look> = {
   tech: { skin: '#45AD78', shade: '#22774B', belly: '#D9F7DE', horn: '#CDAE7C', horns: HORNS.bolt, fin: FINS.leaf, extra: 'glasses' },
   operator: { skin: '#7C8DA3', shade: '#52637A', belly: '#E3E9F0', horn: '#D8A93F', horns: HORNS.curl, fin: FINS.leaf, extra: 'earrings' },
   strategist: { skin: '#EFE4CB', shade: '#C2AE84', belly: '#FFFBF0', horn: '#8C6F4A', horns: HORNS.elder, fin: FINS.spiky, extra: 'beard' },
-  d2c: { skin: '#DE6488', shade: '#AE3A5F', belly: '#FFDCE7', horn: '#CDAE7C', horns: HORNS.swept, fin: FINS.round, extra: 'lashes' }
+  d2c: { skin: '#DE6488', shade: '#AE3A5F', belly: '#FFDCE7', horn: '#CDAE7C', horns: HORNS.swept, fin: FINS.round, extra: 'lashes' },
+  mira: { skin: '#E3B341', shade: '#A97B14', belly: '#FFF3CF', horn: '#8C6F4A', horns: HORNS.swept, fin: FINS.leaf, extra: 'lashes' }
 }
 
 const INK = '#17191E'

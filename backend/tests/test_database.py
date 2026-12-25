@@ -20,9 +20,10 @@ URL = os.getenv("POSTGREST_URL", "")
 if not URL:
     pytest.skip("no test database", allow_module_level=True)
 
-from postgrest import SyncPostgrestClient
+from postgrest import APIError, SyncPostgrestClient
 from classes import ClassError, Classes, SupabaseStore
 from limits import Limiter
+from rooms import SupabaseRooms
 from signing import Signer
 
 SIGNER = Signer("test")
@@ -105,3 +106,39 @@ def test_browsers_are_locked_out(role):
     ):
         with pytest.raises(Exception, match="permission denied"):
             attack()
+
+
+# --- voice.sql: the room of a call -----------------------------------------------------------
+def a_room(**more):
+    return {"pitch_id": str(uuid.uuid4()), "version": 0, "owner": "me", "note": "₹", **more}
+
+
+def test_a_voice_room_is_saved_once_for_each_version():
+    rooms, room = SupabaseRooms(BACKEND), a_room()
+    assert rooms.save(room) and rooms.get(room["pitch_id"]) == room and room["version"] == 1
+    assert not rooms.save({**room, "version": 0})  # somebody else starting the same room
+    with ThreadPoolExecutor(20) as pool:
+        wins = list(pool.map(lambda i: SupabaseRooms(BACKEND).save({**room, "writer": i}), range(20)))
+    assert wins.count(True) == 1 and rooms.get(room["pitch_id"])["version"] == 2
+    rooms.delete(room["pitch_id"])
+    assert rooms.get(room["pitch_id"]) is None and not rooms.save({**room, "version": 2})
+
+
+def test_an_expired_voice_room_is_gone_and_does_not_block_a_new_call():
+    rooms, room = SupabaseRooms(BACKEND), a_room()
+    rooms.save(room)
+    BACKEND.table("voice_rooms").update({"expires_at": "2020-01-01T00:00:00Z"}).eq("pitch_id", room["pitch_id"]).execute()
+    assert rooms.get(room["pitch_id"]) is None
+    assert rooms.save({**room, "version": 0})
+
+
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_browsers_cannot_touch_voice_rooms(role):
+    room = a_room()
+    SupabaseRooms(BACKEND).save(room)
+    for step in (lambda t: t.select("*"), lambda t: t.delete().eq("pitch_id", room["pitch_id"]), lambda t: t.insert({"pitch_id": str(uuid.uuid4()), "version": 1, "data": {}})):
+        try:
+            assert step(connect(role).table("voice_rooms")).execute().data == []
+        except APIError:
+            pass
+    assert SupabaseRooms(BACKEND).get(room["pitch_id"])
