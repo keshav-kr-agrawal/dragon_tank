@@ -30,6 +30,22 @@ The worker only listens, speaks and points. The judging, the score and the calcu
 
 With Claude Code you can do the same by asking it to call `create_agent` and `create_agent_credentials` of the Voqalize connector. Do not paste keys into a chat, a screenshot or a commit.
 
+### 2. On a Mac or Linux: two commands
+
+In the project folder. The first one installs everything, asks for the keys and writes the settings. The keys stay on your computer.
+
+```bash
+./setup.sh
+```
+
+This starts the server, the website and the voice worker together. Ctrl+C stops them:
+
+```bash
+./start.sh
+```
+
+Then go on with [step 5](#5-check-before-the-first-call). On Windows, follow steps 2 to 4 below instead.
+
 ### 2. Install (Windows PowerShell, in the project folder)
 
 You need Node.js 20.9+ and Python 3.12+.

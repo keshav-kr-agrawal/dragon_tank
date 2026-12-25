@@ -10,6 +10,7 @@ speaks the answers. The website's server is the only place where numbers and sco
 import asyncio
 import logging
 import os
+import ssl
 import sys
 import time
 from collections import deque
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Deque, Dict, List, Optional
 
+import certifi
 import httpx
 from dotenv import load_dotenv
 from loguru import logger as library_log  # comes with voqalize-agent-sdk
@@ -319,8 +321,15 @@ def settings() -> Dict[str, str]:
     return {**values, "url": os.getenv("DRAGON_TANK_API_URL", "http://127.0.0.1:8000").strip()}
 
 
+def mac_certificates() -> None:
+    """Python from python.org has no certificates on a Mac, so it could not reach Voqalize."""
+    if sys.platform == "darwin" and not ssl.get_default_verify_paths().cafile:
+        os.environ.setdefault("SSL_CERT_FILE", certifi.where())
+
+
 async def main() -> None:
     values = settings()
+    mac_certificates()
     site = Site(values["url"], values["VOICE_INTERNAL_SECRET"])
     try:
         ready = (await site.http.get(f"{values['url'].rstrip('/')}/api/health")).json().get("voice_ready")

@@ -52,20 +52,19 @@ The AI writes the words, but it does not have the last say on the score. [`backe
 
 ## Quick start
 
-You need Node.js 20.9+, Python 3.10+ and a [Gemini API key](https://aistudio.google.com/).
+You need Node.js 20.9+, Python 3.12+ and a [Gemini API key](https://aistudio.google.com/). On a Mac or Linux:
 
 ```bash
-python3 -m venv venv && source venv/bin/activate
-pip install -r backend/requirements.txt
-(cd frontend && npm install)
-cp backend/.env.example backend/.env
+./setup.sh
 ```
 
-Put your `GEMINI_API_KEY` in `backend/.env`, then start both servers:
+It installs everything and asks for your keys. Press Enter for the Voqalize ones if you do not want voice. Then start everything:
 
 ```bash
 ./start.sh
 ```
+
+On Windows, use the commands in [`docs/voqalize.md`](./docs/voqalize.md).
 
 Open http://localhost:3000. The browser calls `/api` on the same address and Next.js forwards it to the backend (`BACKEND_URL`, or `http://localhost:8000` by default), so the frontend needs no settings of its own.
 

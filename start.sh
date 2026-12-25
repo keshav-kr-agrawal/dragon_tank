@@ -1,39 +1,34 @@
 #!/usr/bin/env bash
 
-# Dragon Tank AI Simulator Launcher
-# Starts FastAPI backend (port 8000) and Next.js frontend (port 3000)
+# Starts the backend (port 8000), the website (port 3000) and, if Voqalize is set up, the voice worker.
+# The first time, run ./setup.sh
 
-echo "=========================================================="
-echo "      DRAGON TANK                              "
-echo "=========================================================="
+cd "$(dirname "${BASH_SOURCE[0]}")"
+PY=python3
+[ -x venv/bin/python ] && PY=venv/bin/python
 
 cleanup() {
+    trap - SIGINT SIGTERM EXIT
     echo ""
-    echo "Shutting down Dragon Tank servers..."
-    kill $BACKEND_PID 2>/dev/null
-    kill $FRONTEND_PID 2>/dev/null
-    exit 0
+    echo "Shutting down Dragon Tank..."
+    kill $(jobs -p) 2>/dev/null
+    wait 2>/dev/null
 }
+trap cleanup EXIT
+trap 'exit 0' SIGINT SIGTERM
 
-trap cleanup SIGINT SIGTERM
+echo "Starting the backend on http://localhost:8000 ..."
+"$PY" -m uvicorn backend.server:app --host 0.0.0.0 --port 8000 --reload --reload-dir backend &
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$DIR"
+echo "Starting the website on http://localhost:3000 ..."
+(cd frontend && exec node node_modules/next/dist/bin/next dev) &
 
-echo "1. Starting FastAPI backend on http://localhost:8000 ..."
-python3 -m uvicorn backend.server:app --host 0.0.0.0 --port 8000 --reload &
-BACKEND_PID=$!
-
-sleep 2
-
-echo "2. Starting Next.js App Router frontend on http://localhost:3000 ..."
-cd frontend && npm run dev &
-FRONTEND_PID=$!
+if grep -qE '^VOQALIZE_AGENT_SECRET=.+' backend/.env 2>/dev/null && ! grep -q '^VOQALIZE_AGENT_SECRET=your_' backend/.env; then
+    sleep 4
+    echo "Starting the voice worker ..."
+    "$PY" backend/voice.py &
+fi
 
 echo ""
-echo ">> The Tank is live!"
-echo ">> Open http://localhost:3000 in your browser to start pitching."
-echo ">> Press Ctrl+C anytime to stop."
-echo "=========================================================="
-
+echo ">> Open http://localhost:3000 in your browser. Press Ctrl+C here to stop."
 wait
