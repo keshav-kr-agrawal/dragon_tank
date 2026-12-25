@@ -6,12 +6,14 @@ Dragon Tank is a learning tool. The Dragons are AI characters inspired by public
 
 ## What a student can do
 
+- **Start without a perfect pitch**: five short questions build it, and "I don't know yet" is an allowed answer.
 - **Pitch** by typing or speaking. One Dragon answers at a time and goes for the weakest part of the project. The student can also choose who answers.
 - **Select any words** in a reply and choose **Meaning**, **Formula** or **In my project**. Difficult words are already underlined and can be clicked. The explanation appears in the notebook on the right (a sheet on phones), uses the project's own numbers, and takes follow-up questions. English or Hinglish.
 - **See what to do**: how to answer the Dragon's question well, tests to run this week with a clear pass or fail result, what could kill the project, and what customers use today.
-- **Get a score that is hard to earn** (see below).
-- **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The report can be downloaded.
-- **Refresh safely**: the pitch and notes are remembered in the browser until "New pitch" is pressed.
+- **Do the test, then come back**: press "I did this", report what happened, and the Dragons judge the new proof.
+- **Get a score that is hard to earn** (see below). Every reply shows what the answer did to the score.
+- **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The verdict can be shared as a picture, and the full report saved as a PDF.
+- **Keep several projects**: the last 20 pitches are saved in this browser only, and can be continued or deleted on the home page.
 
 ## Why the feedback is not "great idea!" every time
 
@@ -79,7 +81,7 @@ The backend keeps no session in memory. The browser sends the conversation with 
 | `backend/tests/` | Tests for all of the above |
 | `frontend/components/HomePage.tsx` | Home page and calculator |
 | `frontend/components/PitchBoardroom.tsx` | Pitch room |
-| `frontend/components/pitch/` | Notebook, word selection, verdict, voice typing |
+| `frontend/components/pitch/` | Dragon drawings, notebook, word selection, guided pitch, verdict, share picture, saved pitches |
 | `supabase/schema.sql` | Database setup |
 
 ## The six Dragons

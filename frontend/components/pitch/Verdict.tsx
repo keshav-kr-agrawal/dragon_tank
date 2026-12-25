@@ -1,107 +1,174 @@
-import React from 'react'
-import { Download } from 'lucide-react'
+import React, { useRef, useState } from 'react'
+import { FileText, Share2 } from 'lucide-react'
 import type { Message, Session, Vote } from './types'
-import { DECISION_LABEL, EVIDENCE_LABEL, PILLARS } from './types'
-import { DragonMark, dragonById } from './dragons'
+import { DECISION_LABEL, EVIDENCE_LABEL, openSteps, PILLARS } from './types'
+import DragonFace, { VOTE_MOOD } from './DragonFace'
+import { dragonById } from './dragons'
+import { shareVerdict } from './share'
+import { pitchName } from './storage'
 
 const DECISION_STYLE = {
-  in: 'bg-emerald-300 text-emerald-950',
-  in_if: 'bg-amber-300 text-amber-950',
-  out: 'bg-red-300 text-red-950'
+  in: 'bg-[#8CEBB4] text-[#063B1E]',
+  in_if: 'bg-marigold text-ink',
+  out: 'bg-[#FF9C9C] text-[#4A0A0A]'
 }
 
 export function DecisionTag({ decision, short }: { decision: Vote['decision']; short?: boolean }) {
   return (
-    <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${DECISION_STYLE[decision]}`}>
+    <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-bold sm:text-sm ${DECISION_STYLE[decision]}`}>
       {short && decision === 'in_if' ? 'In, if…' : DECISION_LABEL[decision]}
     </span>
   )
 }
 
-export default function Verdict({ message, session }: { message: Message; session: Session }) {
+/** The vote. While `revealed` is below six, the Dragons are still answering one by one. */
+export default function Verdict({
+  message, session, revealed, onSkip, children
+}: {
+  message: Message
+  session: Session
+  revealed: number
+  onSkip: () => void
+  children: React.ReactNode
+}) {
+  const listRef = useRef<HTMLUListElement>(null)
+  const [problem, setProblem] = useState('')
+  const votes = message.votes ?? []
+  const finished = revealed >= votes.length
+
+  const share = async () => {
+    setProblem('')
+    try {
+      const faces: Record<string, SVGElement> = {}
+      listRef.current?.querySelectorAll<SVGElement>('svg[data-dragon]').forEach((f) => (faces[f.dataset.dragon!] = f))
+      await shareVerdict(pitchName(session), message, faces)
+    } catch {
+      setProblem('The picture could not be made in this browser.')
+    }
+  }
+
   return (
-    <div className="mt-5 border-t border-white/15 pt-5">
-      <p className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-display text-5xl font-medium text-[#FFF7EA]">{message.score}</span>
-        <span className="text-lg font-semibold text-[#F1C27A]">{message.verdict}</span>
-      </p>
-      <ul className="mt-5 space-y-4">
-        {message.votes?.map((vote) => (
-          <li key={vote.dragon_id} className="flex gap-3">
-            <DragonMark id={vote.dragon_id} size={30} />
+    <article aria-label="Final verdict">
+      <h2 className="font-display text-3xl font-bold text-white sm:text-4xl">In or out?</h2>
+      <ul ref={listRef} className="mt-5 space-y-5" aria-live="polite">
+        {votes.slice(0, revealed).map((vote) => (
+          <li key={vote.dragon_id} className="vote-in flex gap-3.5 text-base leading-relaxed">
+            <DragonFace id={vote.dragon_id} mood={VOTE_MOOD[vote.decision]} size={52} className="shrink-0" />
             <div className="min-w-0 flex-1">
               <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <span className="font-semibold text-[#FFF7EA]">{dragonById(vote.dragon_id).name}</span>
+                <span className="font-semibold text-white">{dragonById(vote.dragon_id).name}</span>
                 <DecisionTag decision={vote.decision} />
               </p>
-              <p className="mt-1">{vote.reason}</p>
+              <p data-explainable className="mt-1">{vote.reason}</p>
               {vote.condition && vote.decision !== 'in' && (
-                <p className="mt-1 text-[#CDBBA6]">What would change this: {vote.condition}</p>
+                <p data-explainable className="mt-1 text-lilac">What would change this: {vote.condition}</p>
               )}
             </div>
           </li>
         ))}
       </ul>
-      <button
-        onClick={() => downloadReport(session)}
-        className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F1C27A] px-4 py-2.5 text-sm font-bold text-stone-950 hover:bg-[#F8D59C]"
-      >
-        <Download size={16} /> Download my report
-      </button>
+
+      {!finished ? (
+        <button onClick={onSkip} className="btn-dark mt-6">Show everyone now</button>
+      ) : (
+        <div className="vote-in mt-8 rounded-3xl bg-white/10 p-5 sm:p-7">
+          <p className="flex flex-wrap items-baseline gap-x-3">
+            <span className="font-display text-7xl font-extrabold leading-none text-marigold">{message.score}</span>
+            <span className="text-lilac">out of 100</span>
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold text-white">{message.verdict}</p>
+          <div className="mt-3 text-base leading-relaxed">{children}</div>
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <button onClick={share} className="btn-marigold flex items-center gap-2"><Share2 size={17} /> Share my verdict</button>
+            <button onClick={() => window.print()} className="btn-dark flex items-center gap-2"><FileText size={17} /> Save report as PDF</button>
+          </div>
+          {problem && <p role="alert" className="mt-3 text-[#FFB4B4]">{problem}</p>}
+        </div>
+      )}
+    </article>
+  )
+}
+
+/** Only visible on paper: what a student hands to a teacher or an incubator. */
+export function PrintReport({ session }: { session: Session }) {
+  const { messages, assessment, plan, project, tests } = session
+  const steps = openSteps(session)
+  const verdict = [...messages].reverse().find((m) => m.votes?.length)
+  if (!assessment || !verdict) return null
+  const Heading = ({ children }: { children: React.ReactNode }) => (
+    <h2 className="mb-1.5 mt-6 break-after-avoid text-lg font-bold">{children}</h2>
+  )
+  return (
+    <div className="hidden bg-white text-[11pt] leading-normal text-black print:block">
+      <p>Dragon Tank project report</p>
+      <h1 className="font-display text-3xl font-bold">{pitchName(session)}</h1>
+      {project.one_liner && <p className="mt-1">{project.one_liner}</p>}
+      <p className="mt-3 text-xl font-bold">{assessment.score} out of 100. {assessment.verdict}</p>
+      {assessment.limit && <p>{assessment.limit}</p>}
+      <p className="mt-2">{verdict.content}</p>
+
+      <Heading>Score by area</Heading>
+      {PILLARS.map(({ id, label }) => {
+        const p = assessment.pillars[id]
+        return (
+          <p key={id} className="mb-2 break-inside-avoid">
+            <strong>{label}: {p.score === null ? 'not judged' : `${p.score}/10`}.</strong> {EVIDENCE_LABEL[p.evidence]}. {p.why}{' '}
+            {p.raise_it && <>To raise it: {p.raise_it}</>}
+          </p>
+        )
+      })}
+
+      {assessment.numbers.length > 0 && (
+        <>
+          <Heading>Numbers</Heading>
+          {assessment.numbers.map((n) => (
+            <p key={n.label} className="mb-1"><strong>{n.label}: {n.value}</strong> = {n.working}. {n.reading}</p>
+          ))}
+        </>
+      )}
+
+      <Heading>What each Dragon decided</Heading>
+      {verdict.votes?.map((v) => (
+        <p key={v.dragon_id} className="mb-2 break-inside-avoid">
+          <strong>{dragonById(v.dragon_id).name}: {DECISION_LABEL[v.decision]}.</strong> {v.reason}{' '}
+          {v.condition && v.decision !== 'in' && <>What would change this: {v.condition}</>}
+        </p>
+      ))}
+
+      {plan && plan.red_flags.length > 0 && (
+        <>
+          <Heading>What could kill this project</Heading>
+          <ul className="list-disc pl-5">{plan.red_flags.map((f) => <li key={f}>{f}</li>)}</ul>
+        </>
+      )}
+      {tests.length > 0 && (
+        <>
+          <Heading>Tests already done</Heading>
+          {tests.map((t) => <p key={t.task} className="mb-2"><strong>{t.task}.</strong> {t.result}</p>)}
+        </>
+      )}
+      {steps.length > 0 && (
+        <>
+          <Heading>Next 30 days</Heading>
+          <ol className="list-decimal pl-5">
+            {steps.map((s) => (
+              <li key={s.task} className="mb-2 break-inside-avoid">
+                <strong>{s.task}.</strong> {s.how} {s.done_when && <>Result to look for: {s.done_when}</>} {s.effort}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      <Heading>Full conversation</Heading>
+      {messages.filter((m) => !m.votes).map((m) => (
+        <p key={m.id} className="mb-2 whitespace-pre-line">
+          <strong>{m.role === 'founder' ? 'Student' : dragonById(m.dragonId).name}:</strong> {m.content} {m.question}
+        </p>
+      ))}
+      <p className="mt-6 text-sm">
+        AI feedback for learning. The Dragons are AI characters, not the real people. Check facts before acting on them.
+      </p>
     </div>
   )
-}
-
-function reportText({ messages, assessment, plan, project }: Session) {
-  const lines: string[] = ['DRAGON TANK: PROJECT REPORT', '']
-  const add = (...l: string[]) => lines.push(...l)
-
-  if (project.name) add(`Project: ${project.name}`)
-  if (project.one_liner) add(String(project.one_liner))
-  if (assessment) {
-    add('', `SCORE: ${assessment.score} out of 100. ${assessment.verdict}`)
-    if (assessment.limit) add(assessment.limit)
-    for (const { id, label } of PILLARS) {
-      const p = assessment.pillars[id]
-      add('', `${label}: ${p.score === null ? 'not judged' : `${p.score}/10`} (${EVIDENCE_LABEL[p.evidence]})`, p.why)
-      if (p.raise_it) add(`To raise it: ${p.raise_it}`)
-    }
-    if (assessment.numbers.length) {
-      add('', 'YOUR NUMBERS')
-      assessment.numbers.forEach((n) => add(`${n.label}: ${n.value} = ${n.working}. ${n.reading}`))
-    }
-  }
-
-  const verdict = [...messages].reverse().find((m) => m.votes?.length)
-  if (verdict) {
-    add('', 'VERDICT', verdict.content)
-    verdict.votes?.forEach((v) => {
-      add('', `${dragonById(v.dragon_id).name}: ${DECISION_LABEL[v.decision]}`, v.reason)
-      if (v.condition && v.decision !== 'in') add(`What would change this: ${v.condition}`)
-    })
-  }
-  if (plan) {
-    if (plan.red_flags.length) add('', 'WHAT COULD KILL THIS PROJECT', ...plan.red_flags.map((f) => `- ${f}`))
-    if (plan.next_steps.length) {
-      add('', 'NEXT 30 DAYS')
-      plan.next_steps.forEach((s, i) =>
-        add(`${i + 1}. ${s.task}`, ...[s.how, s.done_when && `Result to look for: ${s.done_when}`, s.effort].filter(Boolean).map((x) => `   ${x}`))
-      )
-    }
-  }
-  add('', 'FULL CONVERSATION')
-  messages.forEach((m) =>
-    add('', `${m.role === 'founder' ? 'You' : dragonById(m.dragonId).name}:`, [m.content, m.question].filter(Boolean).join('\n'))
-  )
-  add('', 'This is AI feedback for learning. The Dragons are AI characters, not the real people. Check facts before you act on them.')
-  return lines.join('\n')
-}
-
-function downloadReport(session: Session) {
-  const url = URL.createObjectURL(new Blob(['\uFEFF', reportText(session)], { type: 'text/plain;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'dragon-tank-report.txt'
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

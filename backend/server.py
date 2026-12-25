@@ -460,7 +460,7 @@ TURN_SHAPE = """{
   "alternatives": [{"name": "what this customer uses today instead", "why": "why they may not switch"}],
   "next_steps": [{"task": "a test the student can do this week", "how": "exact steps: who, where, how many, what to say or measure", "done_when": "the number that means continue, and the number that means change or stop", "effort": "time and cost in rupees"}]
 }
-In `project` put only facts the founder stated, as plain numbers in rupees (1.5 lakh is 150000). Unknown is null, never 0. `need`, `money`, `feasibility` and `scale` all have the same fields. Give 2 or 3 next_steps, most important first."""
+In `project` put only facts the founder stated, as plain numbers in rupees (1.5 lakh is 150000). Unknown is null, never 0. `need`, `money`, `feasibility` and `scale` all have the same fields. Give 2 or 3 next_steps, most important first. If a test already given is still useful, repeat its task word for word. Drop it once the founder has reported the result."""
 
 
 EXPLAIN_SYSTEM = f"""You are the tutor sitting beside a college student during a tough business pitch in Dragon Tank. The student selected words they did not understand, or asked you something privately.
@@ -523,6 +523,7 @@ class PitchRequest(BaseModel):
     project: Dict[str, Any] = Field(default_factory=dict)
     pillars: Dict[str, Any] = Field(default_factory=dict)
     final: bool = False
+    open_tasks: List[str] = Field(default_factory=list, max_length=10)
     session_id: Optional[str] = Field(None, pattern=r"^[0-9a-f-]{36}$")
 
 
@@ -615,6 +616,9 @@ FACTS THE FOUNDER HAS STATED SO FAR
 
 SCORES SO FAR
 {json.dumps({k: req.pillars.get(k) for k in PILLARS}, ensure_ascii=False)[:4000]}
+
+TESTS ALREADY GIVEN TO THE FOUNDER
+{json.dumps([t[:400] for t in req.open_tasks], ensure_ascii=False)}
 
 TASK
 {task} {who}

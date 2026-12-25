@@ -141,6 +141,12 @@ def test_no_fake_review_when_ai_is_down(api, monkeypatch):
     assert "try again" in api.post("/api/pitch", json={"text": PITCH}).json()["detail"]
 
 
+def test_ai_is_told_which_tests_the_student_already_has(api, monkeypatch):
+    calls = use_ai(monkeypatch, json.dumps(ai_answer()))
+    assert api.post("/api/pitch", json={"text": PITCH, "open_tasks": ["Call 30 students"]}).status_code == 200
+    assert '["Call 30 students"]' in calls[0]
+
+
 def test_pitch_moves_to_next_model_after_bad_json(api, monkeypatch):
     calls = use_ai(monkeypatch, "not json", "```json\n" + json.dumps(ai_answer()) + "\n```")
     body = api.post("/api/pitch", json={"text": PITCH, "history": [{"role": "founder", "content": "First idea"}]}).json()

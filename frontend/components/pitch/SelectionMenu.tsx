@@ -70,14 +70,14 @@ export default function SelectionMenu({
     <div
       role="toolbar"
       aria-label="Explain the selected words"
-      className="fixed z-[60] flex w-[300px] rounded-xl bg-white p-1 text-stone-900 shadow-2xl ring-1 ring-black/10"
+      className="fixed z-[60] flex w-[300px] rounded-xl bg-white p-1 text-ink shadow-2xl ring-1 ring-black/10"
       style={{ left: picked.left, top: picked.top }}
       onPointerDown={(e) => e.preventDefault()}
     >
       {ACTIONS.map((action) => (
         <button
           key={action.mode}
-          className="flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-semibold hover:bg-amber-100"
+          className="flex-1 whitespace-nowrap rounded-lg px-2 py-2 text-[13px] font-semibold hover:bg-marigold/40"
           onClick={() => {
             onPick(picked.text, picked.context, action.mode)
             window.getSelection()?.removeAllRanges()

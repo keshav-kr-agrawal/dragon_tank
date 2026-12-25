@@ -1,4 +1,5 @@
 import type { Explanation, ExplainMode, Message, Project, Session, TurnResponse } from './types'
+import { openSteps } from './types'
 import { dragonById } from './dragons'
 
 // Empty by default: Next.js forwards /api to the backend (see next.config.js)
@@ -42,6 +43,7 @@ export function sendPitch(session: Session, text: string, dragonId: string | nul
     session_id: session.sessionId,
     history: toHistory(session.messages),
     project: session.project,
+    open_tasks: openSteps(session).map((s) => s.task),
     pillars: session.assessment?.pillars ?? {}
   })
 }

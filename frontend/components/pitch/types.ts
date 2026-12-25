@@ -75,6 +75,8 @@ export interface Message {
   votes?: Vote[]
   score?: number
   verdict?: string
+  /** How this answer moved the score */
+  change?: { from: number | null; to: number; moved: { label: string; by: number }[] }
 }
 
 export interface Explanation {
@@ -103,23 +105,33 @@ export interface Note {
 }
 
 export interface Session {
+  id: string
+  updatedAt: number
   sessionId?: string
   messages: Message[]
   project: Project
   assessment: Assessment | null
   plan: Plan | null
   notes: Note[]
-  doneSteps: string[]
+  /** Real-world tests the student ran and reported */
+  tests: { task: string; result: string }[]
+  /** Score after every turn */
+  scores: number[]
 }
 
-export const EMPTY_SESSION: Session = {
+export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+
+export const emptySession = (): Session => ({
+  id: newId(),
+  updatedAt: 0,
   messages: [],
   project: {},
   assessment: null,
   plan: null,
   notes: [],
-  doneSteps: []
-}
+  tests: [],
+  scores: []
+})
 
 export const PILLARS: { id: PillarId; label: string; question: string }[] = [
   { id: 'need', label: 'Real need', question: 'Does a specific group have this problem often enough to act on it?' },
@@ -141,3 +153,7 @@ export const DECISION_LABEL: Record<Decision, string> = {
   in_if: 'In, on one condition',
   out: 'Out'
 }
+
+/** Tests still to do: the plan, without what the student has already reported */
+export const openSteps = ({ plan, tests }: Pick<Session, 'plan' | 'tests'>) =>
+  (plan?.next_steps ?? []).filter((s) => !tests.some((t) => t.task === s.task))

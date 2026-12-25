@@ -1,31 +1,25 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, NotebookPen, X } from 'lucide-react'
-import { ALL_DRAGON_PROFILES } from './dragonDialogues'
-import { IconMic, IconRotate, IconSeal, IconSend } from './IshaanIcons'
+import { ArrowLeft, NotebookPen, Plus, X } from 'lucide-react'
+import { IconMic, IconSend } from './IshaanIcons'
 import { askExplain, sendPitch } from './pitch/api'
-import { DRAGON_FOCUS, DragonMark, dragonById, firstName } from './pitch/dragons'
+import DragonFace, { Mood } from './pitch/DragonFace'
+import DragonPanel from './pitch/DragonPanel'
+import { dragonById, firstName } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
 import Notebook, { NotebookTab } from './pitch/Notebook'
+import PitchBuilder from './pitch/PitchBuilder'
 import SelectionMenu from './pitch/SelectionMenu'
-import { EMPTY_SESSION, ExplainMode, Message, Note, Session } from './pitch/types'
+import { loadPitch, savePitch } from './pitch/storage'
+import { Assessment, emptySession, ExplainMode, Message, newId, Note, PILLARS, Session } from './pitch/types'
 import { useSpeech } from './pitch/useSpeech'
-import Verdict, { DecisionTag } from './pitch/Verdict'
-
-const STORAGE_KEY = 'dragon-tank-session-v1'
-const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
-
-const PITCH_TEMPLATE = `Who has the problem: 
-What the problem is: 
-What we built: 
-Price and what one sale costs us: 
-Proof so far (users, payments, tests): `
+import Verdict, { PrintReport } from './pitch/Verdict'
 
 const SAMPLE_PITCHES = [
   {
     title: 'Late-night hostel snacks',
-    note: 'Has real sales',
+    note: 'Real sales',
     text: 'We deliver snacks and coffee to 6 university hostels at night, within 15 minutes. Last month we sold ₹1.8 lakh worth. An average order is ₹120 and costs us ₹78 including delivery. 210 students ordered and 90 ordered more than once. We want ₹15 lakh for 7% to buy two electric scooters.'
   },
   {
@@ -40,92 +34,123 @@ const SAMPLE_PITCHES = [
   }
 ]
 
-function loadSession(): Session {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
-    if (!saved || !Array.isArray(saved.messages)) return EMPTY_SESSION
-    // A page closed in the middle of a request leaves notes that will never finish
-    const settle = (note: Note): Note => ({
-      ...note,
-      ...(note.status === 'loading' ? { status: 'error' as const, error: 'This was interrupted.' } : {}),
-      followUps: (note.followUps ?? []).map(settle)
-    })
-    return { ...EMPTY_SESSION, ...saved, notes: (saved.notes ?? []).map(settle) }
-  } catch {
-    return EMPTY_SESSION
-  }
+const DONT_KNOW = 'I don’t know this yet. How can I find out this week?'
+const VOTE_PAUSE = 1300
+
+/** What an answer did to the score, area by area */
+function compare(before: Assessment | null, after: Assessment): Message['change'] {
+  const moved = PILLARS.map(({ id, label }) => ({
+    label,
+    by: Math.round(((after.pillars[id].score ?? 0) - (before?.pillars[id].score ?? 0)) * 10) / 10
+  })).filter((m) => m.by !== 0)
+  return { from: before?.score ?? null, to: after.score, moved: before ? moved : [] }
+}
+
+const moodOf = (message?: Message): Mood => {
+  if (!message?.change) return 'neutral'
+  const { from, to } = message.change
+  if (from !== null && to > from) return 'pleased'
+  return to < 50 || (from !== null && to < from) ? 'hard' : 'neutral'
 }
 
 interface PitchBoardroomProps {
-  onBackToHome: () => void
+  /** A saved pitch to continue */
+  pitchId?: string
   /** Text to place in the pitch box, for example the numbers from the calculator */
   draft?: string
+  onNewPitch: () => void
+  onBackToHome: () => void
 }
 
-export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomProps) {
-  const [session, setSession] = useState<Session>(EMPTY_SESSION)
+export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHome }: PitchBoardroomProps) {
+  const [session, setSession] = useState<Session>(emptySession)
   const [loaded, setLoaded] = useState(false)
   const [text, setText] = useState(draft ?? '')
+  const [building, setBuilding] = useState(false)
   const [target, setTarget] = useState<string | null>(null)
   const [waiting, setWaiting] = useState<'answer' | 'verdict' | null>(null)
   const [error, setError] = useState<{ message: string; final: boolean } | null>(null)
   const [typingId, setTypingId] = useState<string | null>(null)
+  const [revealed, setRevealed] = useState(Infinity) // how many Dragons have voted on screen
 
   const [tab, setTab] = useState<NotebookTab>('notes')
   const [notebookOpen, setNotebookOpen] = useState(false) // only matters on small screens
   const [openNoteId, setOpenNoteId] = useState<string | null>(null)
   const [hinglish, setHinglish] = useState(false)
-  const [confirmReset, setConfirmReset] = useState(false)
 
   const floorRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
-  const generation = useRef(0) // answers that arrive after a reset are ignored
+  const generation = useRef(0) // answers that arrive after leaving this pitch are ignored
   const speech = useSpeech(setText)
 
   const { messages, assessment, plan, notes } = session
-  const lastVotes = [...messages].reverse().find((m) => m.votes?.length)?.votes
-  const hasPitched = messages.some((m) => m.role === 'founder')
+  const answers = messages.filter((m) => m.role === 'founder').length
+  const hasPitched = answers > 0
+  const latest = messages[messages.length - 1]
+  const lastReply = latest?.role === 'dragon' ? latest : undefined
+  const latestVotes = lastReply?.votes ?? []
 
   useEffect(() => {
-    const saved = loadSession()
-    setSession(saved)
-    setOpenNoteId(saved.notes[0]?.id ?? null)
+    const saved = pitchId ? loadPitch(pitchId) : undefined
+    if (saved) {
+      // The page was closed before the Dragons answered: give the words back
+      const last = saved.messages[saved.messages.length - 1]
+      if (last.role === 'founder') {
+        saved.messages = saved.messages.slice(0, -1)
+        setText(last.content)
+      }
+      setSession(saved)
+      setOpenNoteId(saved.notes[0]?.id ?? null)
+      setTab('plan')
+    }
     setLoaded(true)
     return () => {
       generation.current++
     }
-  }, [])
+  }, [pitchId])
 
+  // Remember the pitch, and give it an address so a refresh comes back here
   useEffect(() => {
-    if (!loaded) return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
-    } catch {
-      // Private browsing or full storage: the session simply is not remembered
-    }
+    if (!loaded || !session.messages.length) return
+    savePitch(session)
+    const address = `?view=pitch&id=${session.id}`
+    if (window.location.search !== address) window.history.replaceState({}, '', address)
   }, [session, loaded])
 
   // Show the newest message. If it is taller than the floor, start at its first line.
   const scrollToEnd = useCallback(() => {
     const floor = floorRef.current
     if (!floor) return
-    const newest = floor.querySelector('article:last-of-type')
+    const items = floor.querySelectorAll('[data-message]')
+    const newest = items[items.length - 1]
     const end = floor.scrollHeight - floor.clientHeight
     const start = newest
       ? newest.getBoundingClientRect().top - floor.getBoundingClientRect().top + floor.scrollTop - 16
       : end
-    const newestIsLast = newest && !newest.nextElementSibling
-    floor.scrollTo({ top: newestIsLast ? Math.min(start, end) : end })
+    floor.scrollTo({ top: Math.min(start, end) })
   }, [])
   useEffect(scrollToEnd, [messages.length, waiting, error, scrollToEnd])
+
+  // The Dragons vote one after another
+  useEffect(() => {
+    if (revealed === Infinity) return
+    if (revealed >= latestVotes.length) return setRevealed(Infinity)
+    const timer = setTimeout(() => setRevealed((n) => n + 1), VOTE_PAUSE)
+    return () => clearTimeout(timer)
+  }, [revealed, latestVotes.length])
+  useEffect(() => {
+    if (lastReply?.votes && lastReply.id === typingId) {
+      floorRef.current?.scrollTo({ top: floorRef.current.scrollHeight, behavior: 'smooth' })
+    }
+  }, [revealed, lastReply, typingId])
 
   // The box grows with the text
   useEffect(() => {
     const box = inputRef.current
     if (!box) return
     box.style.height = 'auto'
-    box.style.height = `${Math.min(box.scrollHeight, 200)}px`
-  }, [text])
+    box.style.height = `${Math.min(box.scrollHeight, 180)}px`
+  }, [text, building])
 
   useEffect(() => {
     if (!notebookOpen) return
@@ -134,20 +159,29 @@ export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomPr
     return () => document.removeEventListener('keydown', onKey)
   }, [notebookOpen])
 
+  const openNotebook = (page: NotebookTab) => {
+    setTab(page)
+    setNotebookOpen(true)
+  }
+
   // ---------------------------------------------------------------------------
   // Pitching
   // ---------------------------------------------------------------------------
-  const pitch = async (final: boolean) => {
-    const said = final ? '' : text.trim()
+  const pitch = async (words: string, options: { final?: boolean; test?: Session['tests'][number] } = {}) => {
+    const said = words.trim()
+    const final = Boolean(options.final)
     if (waiting || (!final && !said)) return
     speech.stop()
     setError(null)
+    setBuilding(false)
+    setNotebookOpen(false)
+    setRevealed(Infinity)
     setWaiting(final ? 'verdict' : 'answer')
     const run = generation.current
     const before = session
     const founderMessage: Message = { id: newId(), role: 'founder', content: said }
     if (said) {
-      setText('')
+      if (said === text.trim()) setText('')
       setSession((s) => ({ ...s, messages: [...s.messages, founderMessage] }))
     }
 
@@ -161,18 +195,23 @@ export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomPr
         content: turn.reply,
         question: turn.question,
         terms: turn.key_terms,
-        ...(final ? { votes: turn.votes, score: turn.assessment.score, verdict: turn.assessment.verdict } : {})
+        ...(turn.votes.length
+          ? { votes: turn.votes, score: turn.assessment.score, verdict: turn.assessment.verdict }
+          : { change: compare(before.assessment, turn.assessment) })
       }
       setTypingId(reply.id)
+      if (turn.votes.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) setRevealed(0)
       setSession((s) => ({
         ...s,
         sessionId: turn.session_id,
         messages: [...s.messages, reply],
         project: turn.project,
         assessment: turn.assessment,
-        plan: turn.plan
+        plan: turn.plan,
+        scores: [...s.scores, turn.assessment.score],
+        tests: options.test ? [...s.tests, options.test] : s.tests
       }))
-      if (!session.notes.length) setTab(final ? 'score' : 'plan')
+      if (!before.notes.length) setTab(final ? 'score' : 'plan')
     } catch (e) {
       if (run !== generation.current) return
       // Nothing is lost: the words go back into the box
@@ -184,19 +223,6 @@ export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomPr
     } finally {
       if (run === generation.current) setWaiting(null)
     }
-  }
-
-  const reset = () => {
-    generation.current++
-    speech.stop()
-    setSession(EMPTY_SESSION)
-    setText('')
-    setTarget(null)
-    setWaiting(null)
-    setError(null)
-    setOpenNoteId(null)
-    setTab('notes')
-    setConfirmReset(false)
   }
 
   // ---------------------------------------------------------------------------
@@ -237,8 +263,9 @@ export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomPr
       (n) =>
         n.text.toLowerCase() === picked.toLowerCase() &&
         n.mode === mode && n.hinglish === hinglish && n.status !== 'error' &&
-        // Before the project was known, or from the word list, the answer was general: ask again
-        n.answer?.source !== 'glossary'
+        // An answer from the built-in word list was general, so ask again
+        n.answer?.source !== 'glossary' &&
+        (mode !== 'question' || n.context === context)
     )
     if (same) {
       setSession((s) => ({ ...s, notes: [same, ...s.notes.filter((n) => n.id !== same.id)] }))
@@ -258,265 +285,282 @@ export default function PitchBoardroom({ onBackToHome, draft }: PitchBoardroomPr
     void fetchNote(note, parent)
   }
 
-  return (
-    <div className="pitch-room flex h-[100dvh] flex-col overflow-hidden text-[#EFE3D3]">
-      <header className="flex items-center gap-2 border-b border-white/10 px-3 py-2.5 sm:px-5">
-        <button onClick={onBackToHome} aria-label="Back to home" className="room-btn p-2.5">
-          <ArrowLeft size={17} />
-        </button>
-        <h1 className="mr-auto pl-1 whitespace-nowrap font-display text-lg font-medium text-[#FFF7EA] sm:text-2xl">Dragon Tank</h1>
+  const composerNote = speech.error || ''
 
-        {confirmReset ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="hidden sm:inline">Clear this pitch and your notes?</span>
-            <button onClick={reset} className="rounded-xl bg-red-300 px-3 py-2 font-bold text-red-950 hover:bg-red-200">
-              Clear all
+  return (
+    <>
+      <PrintReport session={session} />
+      <div className="pitch-room flex h-[100dvh] flex-col overflow-hidden bg-ink text-[#EFE9FB] print:hidden">
+        <header className="on-ink flex items-center gap-1.5 px-2 py-2 sm:gap-2 sm:px-5">
+          <button onClick={onBackToHome} aria-label="Back to home" className="rounded-xl p-2.5 hover:bg-white/10">
+            <ArrowLeft size={18} />
+          </button>
+          <h1 className={`font-display text-2xl font-extrabold text-white ${assessment ? 'sr-only sm:not-sr-only' : ''}`}>
+            Dragon Tank
+          </h1>
+          {assessment && (
+            <button
+              onClick={() => openNotebook('score')}
+              aria-label={`Your score is ${assessment.score} out of 100. See why`}
+              className="flex items-baseline gap-1 rounded-xl px-2.5 py-1 hover:bg-white/10 sm:ml-2"
+            >
+              <span className="font-display text-2xl font-extrabold text-marigold">{assessment.score}</span>
+              <span className="text-sm text-lilac">/ 100</span>
             </button>
-            <button onClick={() => setConfirmReset(false)} className="room-btn px-3 py-2">Keep</button>
-          </div>
-        ) : (
-          <>
-            {(hasPitched || notes.length > 0) && (
-              <button onClick={() => setConfirmReset(true)} aria-label="Start a new pitch" className="room-btn flex items-center gap-2 p-2.5 text-sm font-semibold sm:px-3.5">
-                <IconRotate size={16} />
-                <span className="hidden sm:inline">New pitch</span>
+          )}
+          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            {hasPitched && (
+              <button onClick={onNewPitch} aria-label="Start a new pitch. This one stays saved" className="flex items-center gap-1.5 rounded-xl p-2.5 text-sm font-semibold hover:bg-white/10">
+                <Plus size={18} />
+                <span className="hidden md:inline">New pitch</span>
               </button>
             )}
             <button
-              onClick={() => pitch(true)}
+              onClick={() => pitch('', { final: true })}
               disabled={!hasPitched || !!waiting}
-              title={hasPitched ? 'All six Dragons decide: in or out' : 'Pitch first'}
-              className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#F1C27A] px-3.5 py-2 text-sm font-bold text-stone-950 transition-colors hover:bg-[#F8D59C] disabled:bg-white/10 disabled:text-[#B5A594]"
+              title={hasPitched ? 'All six Dragons vote: in or out' : 'Pitch first'}
+              className="btn-marigold !px-3.5 !py-2.5 !text-sm"
             >
-              <IconSeal size={16} />
               Final verdict
             </button>
-            <button
-              onClick={() => setNotebookOpen(true)}
-              aria-label="Open notebook"
-              className="room-btn p-2.5 lg:hidden"
-            >
-              <NotebookPen size={17} />
+            <button onClick={() => setNotebookOpen(true)} aria-label="Open notebook" className="rounded-xl p-2.5 hover:bg-white/10 lg:hidden">
+              <NotebookPen size={18} />
             </button>
-          </>
-        )}
-      </header>
+          </div>
+        </header>
 
-      <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_470px]">
-        <main className="flex min-h-0 min-w-0 flex-col">
-          {/* The panel. Choosing a Dragon sends the next answer to them. */}
-          <div role="group" aria-label="Choose who should answer" className="flex shrink-0 gap-1 overflow-x-auto px-3 py-3 sm:grid sm:grid-cols-6 sm:px-5">
-            {ALL_DRAGON_PROFILES.map((d) => {
-              const vote = lastVotes?.find((v) => v.dragon_id === d.id)
-              const chosen = target === d.id
-              return (
-                <button
-                  key={d.id}
-                  aria-pressed={chosen}
-                  onClick={() => {
-                    setTarget(chosen ? null : d.id)
-                    inputRef.current?.focus()
-                  }}
-                  title={chosen ? 'Let any Dragon answer' : `Ask ${d.name}`}
-                  className={`flex min-w-[92px] flex-col items-center gap-1.5 rounded-2xl px-1.5 py-2 text-center transition-colors ${
-                    chosen ? 'bg-white/15 ring-1 ring-[#F1C27A]' : 'hover:bg-white/[0.07]'
-                  }`}
-                >
-                  <DragonMark id={d.id} size={36} />
-                  <span className="text-sm font-semibold leading-none text-[#FFF7EA]">{firstName(d.id)}</span>
-                  {vote ? (
-                    <DecisionTag decision={vote.decision} short />
+        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_420px] xl:grid-cols-[minmax(0,1fr)_470px]">
+          <main className="on-ink flex min-h-0 min-w-0 flex-col">
+            <DragonPanel
+              target={target}
+              onTarget={(id) => {
+                setTarget(id)
+                inputRef.current?.focus()
+              }}
+              thinking={!!waiting}
+              speaker={lastReply?.dragonId}
+              speakerMood={moodOf(lastReply)}
+              votes={waiting ? [] : latestVotes.slice(0, revealed)}
+            />
+
+            {/* The floor */}
+            <div ref={floorRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+              <div className="mx-auto max-w-2xl space-y-7">
+                {loaded && !hasPitched && !waiting &&
+                  (building ? (
+                    <PitchBuilder onDone={(p) => void pitch(p)} onCancel={() => setBuilding(false)} />
                   ) : (
-                    <span className="text-xs leading-tight text-[#CDBBA6]">{DRAGON_FOCUS[d.id]}</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* The floor */}
-          <div ref={floorRef} className="min-h-0 flex-1 overflow-y-auto border-t border-white/10 px-4 py-5 sm:px-8">
-            <div className="mx-auto max-w-2xl space-y-7">
-              {loaded && !hasPitched && (
-                <Opening
-                  onTemplate={() => {
-                    setText(PITCH_TEMPLATE)
-                    inputRef.current?.focus()
-                  }}
-                  onSample={(sample) => {
-                    setText(sample)
-                    inputRef.current?.focus()
-                  }}
-                />
-              )}
-
-              {messages.map((m) =>
-                m.role === 'founder' ? (
-                  <div key={m.id} className="ml-auto w-fit max-w-[88%] whitespace-pre-line rounded-2xl rounded-br-md bg-[#F3E7D3] px-4 py-3 text-[15px] leading-relaxed text-stone-900 [overflow-wrap:anywhere]">
-                    {m.content}
-                  </div>
-                ) : (
-                  <DragonReply
-                    key={m.id}
-                    message={m}
-                    session={session}
-                    typing={m.id === typingId}
-                    onTyped={scrollToEnd}
-                    onTerm={(term) => explain(term, [m.content, m.question].filter(Boolean).join(' '), 'meaning')}
-                  />
-                )
-              )}
-
-              {waiting && (
-                <p role="status" className="flex items-center gap-3 text-[15px] text-[#CDBBA6]">
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#F1C27A]" />
-                  {waiting === 'verdict'
-                    ? 'The Dragons are deciding…'
-                    : target
-                      ? `${firstName(target)} is thinking about your answer…`
-                      : 'The Dragons are thinking about your answer…'}
-                </p>
-              )}
-
-              {error && (
-                <div role="alert" className="rounded-2xl border border-red-300/40 bg-red-950/40 px-4 py-3 text-[15px]">
-                  <p>{error.message}</p>
-                  <button onClick={() => pitch(error.final)} className="mt-1.5 py-1 font-semibold text-[#F1C27A] underline underline-offset-4">
-                    Try again
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* The founder's side of the table */}
-          <div className="shrink-0 border-t border-white/10 bg-black/20 px-3 pb-3 pt-2.5 sm:px-8">
-            <div className="mx-auto max-w-2xl">
-              {(target || plan?.question || speech.error) && (
-                <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  {target && (
-                    <button onClick={() => setTarget(null)} className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 font-semibold hover:bg-white/20">
-                      To {firstName(target)} <X size={14} aria-label="Remove" />
-                    </button>
-                  )}
-                  {plan?.question && (
-                    <button
-                      onClick={() => {
-                        setTab('plan')
-                        setNotebookOpen(true)
+                    <Opening
+                      onBuild={() => setBuilding(true)}
+                      onType={() => inputRef.current?.focus()}
+                      onSample={(sample) => {
+                        setText(sample)
+                        inputRef.current?.focus()
                       }}
-                      className="py-1 font-semibold text-[#F1C27A] underline decoration-[#F1C27A]/50 underline-offset-4 hover:decoration-[#F1C27A]"
-                    >
-                      What makes a strong answer?
-                    </button>
-                  )}
-                  {speech.error && <span role="alert" className="text-red-200">{speech.error}</span>}
-                </div>
-              )}
-              <div className="flex items-end gap-2 rounded-2xl bg-[#FBF6EC] p-1.5 text-stone-900 focus-within:ring-2 focus-within:ring-[#F1C27A]">
-                {speech.supported && (
-                  <button
-                    onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
-                    aria-label={speech.listening ? 'Stop voice typing' : 'Speak your pitch'}
-                    aria-pressed={speech.listening}
-                    className={`rounded-xl p-2.5 ${speech.listening ? 'animate-pulse bg-red-700 text-white' : 'text-stone-700 hover:bg-stone-200'}`}
-                  >
-                    <IconMic size={19} />
-                  </button>
+                    />
+                  ))}
+
+                {messages.map((m) => {
+                  if (m.role === 'founder') {
+                    return (
+                      <div key={m.id} data-message className="ml-auto w-fit max-w-[88%] whitespace-pre-line rounded-3xl rounded-br-lg bg-marigold px-4 py-3 text-base leading-relaxed text-ink [overflow-wrap:anywhere]">
+                        {m.content}
+                      </div>
+                    )
+                  }
+                  const onTerm = (term: string) => explain(term, [m.content, m.question].filter(Boolean).join(' '), 'meaning')
+                  return (
+                    <div key={m.id} data-message>
+                      {m.votes ? (
+                        <Verdict
+                          message={m}
+                          session={session}
+                          revealed={m.id === latest.id ? revealed : Infinity}
+                          onSkip={() => setRevealed(Infinity)}
+                        >
+                          <p data-explainable><ExplainableText text={m.content} terms={m.terms} onTerm={onTerm} /></p>
+                        </Verdict>
+                      ) : (
+                        <DragonReply message={m} typing={m.id === typingId} onTyped={scrollToEnd} onTerm={onTerm} onScore={() => openNotebook('score')} />
+                      )}
+                    </div>
+                  )
+                })}
+
+                {answers >= 4 && lastReply && !lastReply.votes && !waiting && (
+                  <p className="border-t border-white/15 pt-4 text-[15px] text-lilac">
+                    The Dragons have heard enough to vote.{' '}
+                    <button onClick={() => pitch('', { final: true })} className="py-1 font-semibold text-marigold underline underline-offset-4">
+                      Hear the verdict
+                    </button>{' '}
+                    or keep answering to raise your score.
+                  </p>
                 )}
-                <textarea
-                  ref={inputRef}
-                  aria-label="Your pitch or answer"
-                  rows={1}
-                  maxLength={4000}
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      void pitch(false)
-                    }
-                  }}
-                  placeholder={speech.listening ? 'Listening…' : plan?.question ? 'Answer with numbers…' : 'Describe your project…'}
-                  className="max-h-[200px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2 text-base leading-relaxed outline-none placeholder:text-stone-500"
-                />
-                <button
-                  onClick={() => pitch(false)}
-                  disabled={!text.trim() || !!waiting}
-                  aria-label="Send"
-                  className="rounded-xl bg-stone-900 p-3 text-white hover:bg-stone-700 disabled:bg-stone-300 disabled:text-stone-500"
-                >
-                  <IconSend size={17} />
-                </button>
+
+                {waiting && (
+                  <p role="status" className="flex items-center gap-3 text-base text-lilac">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-marigold" />
+                    {waiting === 'verdict'
+                      ? 'The Dragons are deciding…'
+                      : target
+                        ? `${firstName(target)} is thinking about what you said…`
+                        : 'The Dragons are thinking about what you said…'}
+                  </p>
+                )}
+
+                {error && (
+                  <div role="alert" className="rounded-2xl bg-[#5A1230] px-4 py-3 text-base text-white">
+                    <p>{error.message}</p>
+                    <button onClick={() => pitch(error.final ? '' : text, { final: error.final })} className="mt-1 py-1 font-semibold text-marigold underline underline-offset-4">
+                      Try again
+                    </button>
+                  </div>
+                )}
               </div>
-              <p className="mt-2 text-center text-xs text-[#B5A594]">
-                The Dragons are AI characters, not the real people. They can be wrong, so check facts yourself.
-              </p>
             </div>
-          </div>
-        </main>
 
-        {/* The notebook: beside the table on a laptop, a sheet on a phone */}
-        {notebookOpen && (
-          <div aria-hidden onClick={() => setNotebookOpen(false)} className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
-        )}
-        <aside
-          aria-label="Notebook"
-          className={`fixed inset-x-0 bottom-0 z-50 h-[82dvh] overflow-hidden rounded-t-3xl shadow-2xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:rounded-tl-3xl lg:transition-none ${
-            notebookOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
-          }`}
-        >
-          <Notebook
-            tab={tab}
-            onTab={setTab}
-            notes={notes}
-            openNoteId={openNoteId}
-            onOpenNote={setOpenNoteId}
-            onAsk={(q) => explain(q, '', 'question')}
-            onFollowUp={followUp}
-            onRetry={(note, parent) => void fetchNote(note, parent)}
-            onTerm={(term, context) => explain(term, context, 'meaning')}
-            hinglish={hinglish}
-            onHinglish={setHinglish}
-            plan={plan}
-            doneSteps={session.doneSteps}
-            onToggleStep={(task) =>
-              setSession((s) => ({
-                ...s,
-                doneSteps: s.doneSteps.includes(task) ? s.doneSteps.filter((t) => t !== task) : [...s.doneSteps, task]
-              }))
-            }
-            assessment={assessment}
-            onClose={() => setNotebookOpen(false)}
-          />
-        </aside>
+            {/* The student's side of the table */}
+            {!(building && !hasPitched) && (
+              <div className="shrink-0 px-3 pb-3 pt-1 sm:px-8">
+                <div className="mx-auto max-w-2xl">
+                  {(target || (lastReply?.question && !waiting)) && (
+                    <div className="-mx-3 mb-2 flex gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+                      {target && (
+                        <button onClick={() => setTarget(null)} className="chip !bg-white !text-ink">
+                          To {firstName(target)} <X size={14} aria-label="Remove" />
+                        </button>
+                      )}
+                      {lastReply?.question && !waiting && (
+                        <>
+                          <button onClick={() => openNotebook('plan')} className="chip">How do I answer this?</button>
+                          <button
+                            onClick={() =>
+                              explain(
+                                `What did ${firstName(lastReply.dragonId)} just say, in simple words?`,
+                                `${lastReply.content} ${lastReply.question}`,
+                                'question'
+                              )
+                            }
+                            className="chip"
+                          >
+                            Say it simply
+                          </button>
+                          <button onClick={() => pitch(DONT_KNOW)} className="chip">I don’t know</button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex items-end gap-1 rounded-3xl bg-white p-1.5 text-ink focus-within:ring-4 focus-within:ring-marigold">
+                    {speech.supported && (
+                      <button
+                        onClick={() => (speech.listening ? speech.stop() : speech.start(text))}
+                        aria-label={speech.listening ? 'Stop voice typing' : 'Speak your pitch'}
+                        aria-pressed={speech.listening}
+                        className={`rounded-full p-3 ${speech.listening ? 'animate-pulse bg-red-600 text-white' : 'hover:bg-ink/10'}`}
+                      >
+                        <IconMic size={19} />
+                      </button>
+                    )}
+                    <textarea
+                      ref={inputRef}
+                      aria-label="Your pitch or answer"
+                      rows={1}
+                      maxLength={4000}
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      onKeyDown={(e) => {
+                        // On a phone, Enter makes a new line and the button sends
+                        const phone = window.matchMedia('(pointer: coarse)').matches
+                        if (e.key === 'Enter' && !e.shiftKey && !phone && !e.nativeEvent.isComposing) {
+                          e.preventDefault()
+                          void pitch(text)
+                        }
+                      }}
+                      placeholder={speech.listening ? 'Listening…' : hasPitched ? 'Your answer…' : 'Describe your project…'}
+                      className="max-h-[180px] min-w-0 flex-1 resize-none bg-transparent px-2.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-ink/60"
+                    />
+                    <button
+                      onClick={() => pitch(text)}
+                      disabled={!text.trim() || !!waiting}
+                      aria-label="Send"
+                      className="rounded-full bg-ink p-3.5 text-white hover:bg-table disabled:bg-ink/15 disabled:text-ink/60"
+                    >
+                      <IconSend size={17} />
+                    </button>
+                  </div>
+                  <p role={composerNote ? 'alert' : undefined} className="mt-2 text-center text-xs text-lilac">
+                    {composerNote || 'AI characters, not the real people. They can be wrong, so check facts.'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* The notebook: beside the table on a laptop, a sheet on a phone */}
+          {notebookOpen && (
+            <div aria-hidden onClick={() => setNotebookOpen(false)} className="fixed inset-0 z-40 bg-black/60 lg:hidden" />
+          )}
+          <aside
+            aria-label="Notebook"
+            className={`fixed inset-x-0 bottom-0 z-50 h-[82dvh] overflow-hidden rounded-t-3xl transition-[transform,visibility] duration-300 lg:visible lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:translate-y-0 lg:rounded-none lg:rounded-tl-3xl lg:transition-none ${
+              notebookOpen ? 'visible translate-y-0' : 'invisible translate-y-full'
+            }`}
+          >
+            <Notebook
+              tab={tab}
+              onTab={setTab}
+              notes={notes}
+              openNoteId={openNoteId}
+              onOpenNote={setOpenNoteId}
+              onAsk={(q) => explain(q, '', 'question')}
+              onFollowUp={followUp}
+              onRetry={(note, parent) => void fetchNote(note, parent)}
+              onTerm={(term, context) => explain(term, context, 'meaning')}
+              hinglish={hinglish}
+              onHinglish={setHinglish}
+              plan={plan}
+              tests={session.tests}
+              onReport={(task, result) => void pitch(`I did this test: ${task}\nWhat happened: ${result}`, { test: { task, result } })}
+              busy={!!waiting}
+              assessment={assessment}
+              scores={session.scores}
+              onClose={() => setNotebookOpen(false)}
+            />
+          </aside>
+        </div>
+
+        <SelectionMenu onPick={explain} />
       </div>
-
-      <SelectionMenu onPick={explain} />
-    </div>
+    </>
   )
 }
 
-function Opening({ onTemplate, onSample }: { onTemplate: () => void; onSample: (text: string) => void }) {
+function Opening({
+  onBuild, onType, onSample
+}: {
+  onBuild: () => void
+  onType: () => void
+  onSample: (text: string) => void
+}) {
   return (
-    <div className="pt-2">
-      <h2 className="font-display text-3xl font-medium leading-tight text-[#FFF7EA] sm:text-4xl">
-        The floor is yours. What are you building?
+    <div>
+      <h2 className="font-display text-4xl font-extrabold leading-[1.05] text-white sm:text-5xl">
+        They’re listening. What are you building?
       </h2>
-      <p className="mt-3 max-w-xl text-base leading-relaxed text-[#DCCBB6]">
-        One Dragon answers at a time and pushes on the weakest part. You start at zero and earn your score with proof,
-        not promises.
+      <p className="mt-3 max-w-xl text-lg leading-relaxed text-lilac">
+        One Dragon answers at a time and goes for the weak spot. You start at zero and earn points with proof.
       </p>
-      <button onClick={onTemplate} className="mt-5 rounded-xl bg-[#F1C27A] px-4 py-2.5 text-sm font-bold text-stone-950 hover:bg-[#F8D59C]">
-        Help me structure my pitch
-      </button>
-      <p className="mt-8 text-sm text-[#CDBBA6]">Or see how it works with an example:</p>
-      <ul className="mt-1 divide-y divide-white/10">
+      <div className="mt-6 flex flex-wrap gap-2.5">
+        <button onClick={onBuild} className="btn-marigold">Help me pitch, 5 questions</button>
+        <button onClick={onType} className="btn-dark">I’ll type it myself</button>
+      </div>
+      <p className="mt-9 text-[15px] text-lilac">Just looking? Try one of these:</p>
+      <ul className="mt-1 divide-y divide-white/15">
         {SAMPLE_PITCHES.map((s) => (
           <li key={s.title}>
-            <button onClick={() => onSample(s.text)} className="flex w-full items-baseline justify-between gap-4 py-3 text-left hover:text-[#FFF7EA]">
+            <button onClick={() => onSample(s.text)} className="flex w-full items-baseline justify-between gap-4 py-3.5 text-left hover:text-marigold">
               <span className="text-base font-semibold">{s.title}</span>
-              <span className="text-sm text-[#CDBBA6]">{s.note}</span>
+              <span className="text-right text-sm text-lilac">{s.note}</span>
             </button>
           </li>
         ))}
@@ -526,13 +570,13 @@ function Opening({ onTemplate, onSample }: { onTemplate: () => void; onSample: (
 }
 
 function DragonReply({
-  message, session, typing, onTyped, onTerm
+  message, typing, onTyped, onTerm, onScore
 }: {
   message: Message
-  session: Session
   typing: boolean
   onTyped: () => void
   onTerm: (term: string) => void
+  onScore: () => void
 }) {
   const [shown, setShown] = useState(typing ? 0 : Infinity)
   const finished = shown >= message.content.length
@@ -554,26 +598,46 @@ function DragonReply({
     if (typing) onTyped()
   }, [typing, finished, onTyped])
 
-  const dragon = dragonById(message.dragonId)
   return (
-    <article className="flex gap-3.5">
-      <DragonMark id={dragon.id} size={38} />
+    <article className="flex gap-3 sm:gap-4">
+      <DragonFace id={message.dragonId ?? ''} mood={moodOf(message)} size={52} className="shrink-0" />
       <div className="min-w-0 flex-1 text-base leading-relaxed">
-        <p className="mb-1 font-semibold text-[#FFF7EA]">
-          {dragon.name} <span className="ml-1 text-sm font-normal text-[#CDBBA6]">{DRAGON_FOCUS[dragon.id]}</span>
-        </p>
+        <p className="mb-1 font-semibold text-white">{dragonById(message.dragonId).name}</p>
         <div data-explainable>
           <p className="whitespace-pre-line">
             <ExplainableText text={message.content.slice(0, shown)} terms={message.terms} onTerm={onTerm} />
           </p>
           {finished && message.question && (
-            <p className="mt-3 font-display text-xl leading-snug text-[#FFF7EA]">
+            <p className="mt-3 font-display text-2xl font-bold leading-snug text-white">
               <ExplainableText text={message.question} terms={message.terms} onTerm={onTerm} />
             </p>
           )}
-          {finished && message.votes && <Verdict message={message} session={session} />}
         </div>
+        {finished && message.change && <ScoreChange change={message.change} onScore={onScore} />}
       </div>
     </article>
+  )
+}
+
+/** The student sees at once what an answer was worth. */
+function ScoreChange({ change, onScore }: { change: NonNullable<Message['change']>; onScore: () => void }) {
+  const { from, to, moved } = change
+  const headline =
+    from === null ? `You start at ${to} out of 100`
+      : to > from ? `Score up: ${from} → ${to}`
+        : to < from ? `Score down: ${from} → ${to}`
+          : `Score stays at ${to}`
+  return (
+    <button onClick={onScore} className="vote-in mt-4 rounded-xl bg-white/10 px-3.5 py-2 text-left text-sm hover:bg-white/20">
+      <span className={`font-bold ${from !== null && to > from ? 'text-[#8CEBB4]' : from !== null && to < from ? 'text-[#FF9C9C]' : 'text-marigold'}`}>
+        {headline}
+      </span>
+      {moved.length > 0 && (
+        <span className="text-lilac">
+          {'  '}
+          {moved.map((m) => `${m.label} ${m.by > 0 ? '+' : '−'}${Math.abs(m.by)}`).join(', ')}
+        </span>
+      )}
+    </button>
   )
 }
