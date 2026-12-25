@@ -63,6 +63,13 @@ export interface TurnResponse {
   assessment: Assessment
   plan: Plan
   votes: Vote[]
+  /** Signed copy of a final verdict, for submitting to a class. Null when classes are off. */
+  receipt: Receipt | null
+}
+
+export interface Receipt {
+  payload: string
+  signature: string
 }
 
 export interface Message {
@@ -128,6 +135,9 @@ export interface Session {
   /** The pitch to present, and how many turns the Dragons had heard when it was written */
   kit?: Kit
   kitTurn?: number
+  receipt?: Receipt | null
+  /** Where the verdict was submitted, and which one */
+  submission?: { code: string; className: string; team: string; signature: string }
 }
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`

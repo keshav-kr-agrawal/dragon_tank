@@ -4,6 +4,7 @@ import type { Message, Session, Vote } from './types'
 import { DECISION_LABEL, EVIDENCE_LABEL, openSteps, PILLARS } from './types'
 import { DragonAvatar, VOTE_MOOD } from './DragonFace'
 import { dragonById } from './dragons'
+import SubmitToClass from '../classes/SubmitToClass'
 import { shareVerdict } from './share'
 import { pitchName } from './storage'
 
@@ -23,7 +24,7 @@ export function DecisionTag({ decision, short }: { decision: Vote['decision']; s
 
 /** The vote. While `revealed` is below six, the Dragons are still answering one by one. */
 export default function Verdict({
-  message, session, revealed, onSkip, onKit, children
+  message, session, revealed, onSkip, onKit, onSession, children
 }: {
   message: Message
   session: Session
@@ -31,6 +32,8 @@ export default function Verdict({
   onSkip: () => void
   /** Opens the notebook page that writes the pitch to present */
   onKit: () => void
+  /** Only for the newest verdict, the one that can be submitted to a class */
+  onSession?: (change: Partial<Session>) => void
   children: React.ReactNode
 }) {
   const listRef = useRef<HTMLUListElement>(null)
@@ -86,6 +89,7 @@ export default function Verdict({
             <button onClick={onKit} className="btn-secondary"><Presentation size={17} /> Write my pitch</button>
           </div>
           {problem && <p role="alert" className="mt-3 text-red-800">{problem}</p>}
+          {onSession && session.receipt && <SubmitToClass session={session} receipt={session.receipt} onSession={onSession} />}
         </div>
       )}
     </article>

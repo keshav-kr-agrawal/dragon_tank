@@ -5,13 +5,13 @@ import { dragonById } from './dragons'
 // Empty by default: Next.js forwards /api to the backend (see next.config.js)
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ''
 
-async function post<T>(path: string, body: unknown): Promise<T> {
+export async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown, key?: string): Promise<T> {
   let response: Response
   try {
     response = await fetch(`${API_BASE}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
+      method,
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { Authorization: `Bearer ${key}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined
     })
   } catch {
     throw new Error('No connection to the server. Check your internet and try again.')
@@ -24,6 +24,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   }
   return data as T
 }
+
+const post = <T,>(path: string, body: unknown) => request<T>('POST', path, body)
 
 function toHistory(messages: Message[]) {
   // The first pitch always goes along, so the Dragons never forget what the project is

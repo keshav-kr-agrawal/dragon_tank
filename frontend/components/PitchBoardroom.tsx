@@ -13,6 +13,7 @@ import PitchBuilder from './pitch/PitchBuilder'
 import SelectionMenu from './pitch/SelectionMenu'
 import { loadPitch, savePitch } from './pitch/storage'
 import { Assessment, emptySession, ExplainMode, Message, newId, Note, PILLARS, Session } from './pitch/types'
+import { joinedClass } from './classes/data'
 import { useSpeech } from './pitch/useSpeech'
 import Verdict, { PrintReport } from './pitch/Verdict'
 
@@ -91,6 +92,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
   const latest = messages[messages.length - 1]
   const lastReply = latest?.role === 'dragon' ? latest : undefined
   const latestVotes = lastReply?.votes ?? []
+  const lastVerdictId = [...messages].reverse().find((m) => m.votes)?.id
 
   useEffect(() => {
     const saved = pitchId ? loadPitch(pitchId) : undefined
@@ -211,6 +213,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
         assessment: turn.assessment,
         plan: turn.plan,
         scores: [...s.scores, turn.assessment.score],
+        receipt: final ? turn.receipt : s.receipt,
         tests: options.test ? [...s.tests, options.test] : s.tests
       }))
       if (!before.notes.length) setTab(final ? 'score' : 'plan')
@@ -391,6 +394,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                           session={session}
                           revealed={m.id === latest.id ? revealed : Infinity}
                           onSkip={() => setRevealed(Infinity)}
+                          onSession={m.id === lastVerdictId ? (change) => setSession((s) => ({ ...s, ...change })) : undefined}
                           onKit={() => openNotebook('kit')}
                         >
                           <p data-explainable><ExplainableText text={m.content} terms={m.terms} onTerm={onTerm} /></p>
@@ -570,8 +574,11 @@ function Opening({
   onType: () => void
   onSample: (text: string) => void
 }) {
+  const [className, setClassName] = useState('')
+  useEffect(() => setClassName(joinedClass()?.name ?? ''), [])
   return (
     <div>
+      {className && <p className="mb-2 font-semibold text-muted">Pitching for {className}</p>}
       <h2 className="font-display text-3xl font-semibold leading-tight sm:text-4xl">
         They’re listening. What are you building?
       </h2>

@@ -12,13 +12,15 @@ from collections import defaultdict, deque
 from typing import Dict, Any, List, Literal, Optional, Tuple
 from dotenv import load_dotenv
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 # Works both as `backend.server` (from the repo root) and as `server` (from this folder)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from classes import ClassError, connect
 from evaluation import PILLARS, build_explanation, build_kit, build_turn, merge_project, number_checks
 from glossary import lookup
 
@@ -108,6 +110,9 @@ if HAS_SUPABASE and SUPABASE_URL and SUPABASE_KEY:
         logger.info("Connected to Supabase sessions & pgvector store")
     except Exception as e:
         logger.warning(f"Supabase connection omitted: {e}")
+
+# Classes for teachers and organisers. None when there is no database.
+classes = connect(supabase_client, SUPABASE_KEY)
 
 # 4. ElevenLabs Client
 eleven_client = None
@@ -529,8 +534,8 @@ app = FastAPI(title="Dragon Tank")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[o.strip() for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # -----------------------------------------------------------------------------
@@ -646,6 +651,7 @@ def health_check():
         "gemini_ready": bool(gemini_client),
         "elevenlabs_ready": bool(eleven_client),
         "supabase_ready": bool(supabase_client),
+        "classes_ready": bool(classes),
         "active_models": FALLBACK_MODELS,
     }
 
@@ -719,7 +725,8 @@ Return only JSON in this shape:
     background.add_task(save_session_to_supabase, session_id, transcript, {
         "project": turn["project"], "assessment": turn["assessment"], "votes": turn["votes"],
     })
-    return {"session_id": session_id, "model": model, **turn}
+    receipt = classes.receipt(session_id, turn, founder_text) if classes and req.final else None
+    return {"session_id": session_id, "model": model, "receipt": receipt, **turn}
 
 
 @app.post("/api/explain", dependencies=[Depends(limit_requests)])
@@ -778,6 +785,86 @@ Write the script, slides and hard questions for this project."""
         return answer
     except AIUnavailable as e:
         raise ai_error(e)
+
+
+# -----------------------------------------------------------------------------
+# Classes
+# -----------------------------------------------------------------------------
+class ClassRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    organiser: str = Field("", max_length=80)
+
+
+class Receipt(BaseModel):
+    payload: str = Field(max_length=60_000)
+    signature: str = Field(max_length=128)
+
+
+class SubmitRequest(BaseModel):
+    team: str = Field(min_length=1, max_length=80)
+    receipt: Receipt
+
+
+@app.exception_handler(ClassError)
+def class_error(_: Request, error: ClassError):
+    return JSONResponse(status_code=error.status, content={"detail": error.message})
+
+
+def class_desk():
+    if not classes:
+        raise ClassError(503, "Classes are not switched on for this site yet.")
+    try:
+        yield classes
+    except (ClassError, HTTPException):
+        raise
+    except Exception as e:
+        logger.error(f"Class storage failed: {type(e).__name__}: {e}")
+        raise ClassError(503, "The class could not be reached just now. Nothing is lost. Please try again in a moment.")
+
+
+def teacher_key(authorization: str = Header("")) -> str:
+    return authorization.removeprefix("Bearer ").strip()
+
+
+CLASS_RULES = [Depends(limit_requests)]
+
+
+@app.post("/api/classes", dependencies=CLASS_RULES)
+def create_class(req: ClassRequest, desk=Depends(class_desk)):
+    return desk.create(req.name.strip(), req.organiser.strip())
+
+
+@app.get("/api/classes/{code}", dependencies=CLASS_RULES)
+def show_class(code: str, desk=Depends(class_desk)):
+    return desk.show(code)
+
+
+@app.delete("/api/classes/{code}", dependencies=CLASS_RULES)
+def delete_class(code: str, desk=Depends(class_desk), key: str = Depends(teacher_key)):
+    desk.remove(code, key)
+    return {"deleted": True}
+
+
+@app.get("/api/classes/{code}/teams", dependencies=CLASS_RULES)
+def class_report(code: str, desk=Depends(class_desk), key: str = Depends(teacher_key)):
+    return desk.report(code, key)
+
+
+@app.post("/api/classes/{code}/teams", dependencies=CLASS_RULES)
+def submit_verdict(code: str, req: SubmitRequest, desk=Depends(class_desk)):
+    return desk.submit(code, req.team.strip(), req.receipt.model_dump())
+
+
+@app.post("/api/classes/{code}/withdraw", dependencies=CLASS_RULES)
+def withdraw_verdict(code: str, receipt: Receipt, desk=Depends(class_desk)):
+    desk.withdraw(code, receipt.model_dump())
+    return {"withdrawn": True}
+
+
+@app.delete("/api/classes/{code}/teams/{team_id}", dependencies=CLASS_RULES)
+def delete_team(code: str, team_id: str, desk=Depends(class_desk), key: str = Depends(teacher_key)):
+    desk.remove_team(code, key, team_id)
+    return {"deleted": True}
 
 
 if __name__ == "__main__":

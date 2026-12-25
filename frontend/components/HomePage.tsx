@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import React, { useEffect, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { ALL_DRAGON_PROFILES } from './dragonDialogues'
@@ -26,6 +27,7 @@ export default function HomePage({ onEnterPitch }: { onEnterPitch: EnterPitch })
             <a href="#scoring" className="hover:text-ink">Scoring</a>
             <a href="#calculator" className="hover:text-ink">Calculator</a>
             <a href="#questions" className="hover:text-ink">Questions</a>
+            <Link href="/classes" className="hover:text-ink">For colleges</Link>
           </nav>
           <button onClick={() => onEnterPitch()} className="btn-primary !px-4 !py-2.5 !text-sm">Start pitching</button>
         </div>
@@ -37,6 +39,17 @@ export default function HomePage({ onEnterPitch }: { onEnterPitch: EnterPitch })
         <HowItWorks />
         <Scoring />
         <Calculator onEnterPitch={onEnterPitch} />
+        <section className="border-t border-line bg-surface">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-10 gap-y-6 px-5 py-12">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-2xl font-semibold sm:text-3xl">Teaching a class or running a hackathon?</h2>
+              <p className="mt-2 text-base leading-relaxed text-muted sm:text-lg">
+                Give your teams one link. See every project’s score, its proof and what the whole class is weak at.
+              </p>
+            </div>
+            <Link href="/classes" className="btn-primary">Set up a class</Link>
+          </div>
+        </section>
         <Questions />
         <section className="border-t border-line px-5 py-20 text-center">
           <h2 className="mx-auto max-w-2xl font-display text-3xl font-semibold leading-tight sm:text-5xl">

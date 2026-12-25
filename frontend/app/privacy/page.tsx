@@ -2,24 +2,15 @@ import type { Metadata } from 'next'
 import React from 'react'
 import ClearPitches from '../../components/ClearPitches'
 import { TextPage } from '../../components/SiteShell'
-import { CONTACT_EMAIL } from '../site'
+import { CONTACT_EMAIL, serverStatus } from '../site'
 
 export const metadata: Metadata = { title: 'Privacy' }
 export const dynamic = 'force-dynamic'
 
-/** Asks the backend whether it keeps conversations, so this page always says what is true here. */
-async function serverKeepsPitches(): Promise<boolean | null> {
-  const base = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
-  try {
-    const response = await fetch(new URL('/api/health', base), { cache: 'no-store', signal: AbortSignal.timeout(3000) })
-    return Boolean((await response.json()).supabase_ready)
-  } catch {
-    return null
-  }
-}
-
 export default async function PrivacyPage() {
-  const kept = await serverKeepsPitches()
+  // Asks the backend, so this page always says what is true for this site
+  const status = await serverStatus()
+  const kept = status ? status.supabase_ready : null
   return (
     <TextPage title="Privacy">
       <p>
@@ -46,7 +37,7 @@ export default async function PrivacyPage() {
       <ul>
         <li>Your last 20 pitches, with your notes and scores, are saved in this browser on this device. Anyone who uses this browser can open them.</li>
         {kept === false ? (
-          <li>Our server does not keep your conversations after it has answered.</li>
+          <li>Our server does not keep your conversations after it has answered, unless you submit one to a class.</li>
         ) : (
           <li>
             Our server {kept ? 'keeps' : 'may keep'} a copy of the conversation, the project facts and the score, under
@@ -55,6 +46,13 @@ export default async function PrivacyPage() {
         )}
         <li>There are no advertising or tracking cookies.</li>
       </ul>
+
+      <h2>If you submit to a class</h2>
+      <p>
+        Nothing goes to a teacher or organiser unless you press submit. Then they see your team name, your score, the
+        Dragons’ votes and what you told the Dragons. They do not see your private notes. This copy stays on our server
+        until you withdraw it, or the organiser deletes it or the class.
+      </p>
 
       <h2>What not to type</h2>
       <p>

@@ -14,7 +14,20 @@ Dragon Tank is a learning tool. The Dragons are AI characters inspired by public
 - **Get a score that is hard to earn** (see below). Every reply shows what the answer did to the score.
 - **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The verdict can be shared as a picture, and the full report saved as a PDF.
 - **Get a pitch to present**: a one-minute script with a practice timer, a slide outline and three likely jury questions. It uses only what the student said. Missing facts are left as marked gaps, and any number the student never gave is flagged by code.
+- **Submit to a class** or hackathon with one press, and withdraw it later.
 - **Keep several projects**: the last 20 pitches are saved in this browser only, and can be continued or deleted on the home page.
+
+## What a teacher or organiser can do
+
+`/classes` makes a class without any account. Teams join with a link or a six-letter code. The teacher's private page shows every team's score, the proof behind it, how far it has improved, what to ask it, and which area the whole class is weakest in. It downloads as a spreadsheet.
+
+- Verdicts carry a server signature, so a score cannot be edited in the browser. Students can still make false claims to the Dragons, so teachers should ask for the proof.
+- The teacher's key is in the private link after the `#`. Only its hash is stored, so a lost link cannot be recovered.
+- Teachers see only what a team submits, never private notes.
+
+To switch classes on, connect Supabase (`SUPABASE_URL` and `SUPABASE_SECRET_KEY`) and run [`supabase/classes.sql`](./supabase/classes.sql) once. To try them without a database, start the backend with `CLASSES_IN_MEMORY=1`.
+
+A new class holds 40 teams (`CLASS_TEAM_LIMIT`). To sell more room to one college, raise `team_limit` for its class, as shown at the end of `classes.sql`.
 
 ## Why the feedback is not "great idea!" every time
 
@@ -67,6 +80,7 @@ Browser (Next.js 16, React, Tailwind)
    │  POST /api/pitch      one turn, or the final verdict
    │  POST /api/explain    word meaning, formula, private question
    │  POST /api/kit        script, slides and likely questions
+   │  /api/classes         classes and submitted verdicts
    ▼
 FastAPI ── Gemini (several models) ── OpenAI if Gemini fails
    │         └─ evaluation.py checks and scores every answer
@@ -79,6 +93,7 @@ The backend keeps no session in memory. The browser sends the conversation with 
 |---|---|
 | `backend/server.py` | Dragons, prompts, AI calls, API |
 | `backend/evaluation.py` | Evidence rules, scores, arithmetic |
+| `backend/classes.py` | Classes, signed verdicts, storage |
 | `backend/glossary.py` | Built-in business terms with formulas |
 | `backend/tests/` | Tests for all of the above |
 | `frontend/components/HomePage.tsx` | Home page and calculator |
@@ -98,7 +113,7 @@ The backend keeps no session in memory. The browser sends the conversation with 
 DROP POLICY IF EXISTS "Allow authenticated read own sessions" ON public.sessions;
 ```
 
-Supabase is optional. Without it, no conversation is stored on the server, and the privacy page says so by itself.
+Supabase is optional. Without it there are no classes and no conversation is stored on the server, and the privacy page says so by itself. With it, use the secret key, not the public one: the tables refuse everything else.
 
 ## The six Dragons
 
