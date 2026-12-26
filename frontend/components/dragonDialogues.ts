@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------------
-// The Complete Dragon Tank India Iconic Dialogues Library
+// The Complete Dragon Tank Iconic Dialogues Library
 // -----------------------------------------------------------------------------
 
 export interface DragonDialogue {

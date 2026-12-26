@@ -159,7 +159,7 @@ export default function RedCarpetTransition({
             <div className="absolute inset-0 bg-gradient-to-b from-amber-500/20 via-blue-950/40 to-transparent" />
             <div className="text-center z-10 px-4">
               <span className="text-[10px] md:text-xs font-bold tracking-[0.3em] text-amber-300 uppercase block mb-1">
-                DRAGON TANK INDIA
+                DRAGON TANK
               </span>
               <h2 className="text-lg md:text-2xl font-black text-white tracking-wide drop-shadow-md">
                 THE 6 INVESTORS

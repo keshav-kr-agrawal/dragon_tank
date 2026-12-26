@@ -1,81 +1,53 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import React, { useEffect, useState } from 'react'
 import HomePage from '../components/HomePage'
 import PitchBoardroom from '../components/PitchBoardroom'
 
-export default function DragonTankApp() {
-  const [view, setView] = useState<'home' | 'pitch'>('home')
-  const [customMetrics, setCustomMetrics] = useState<{
-    ask: string
-    equity: string
-    valuation: string
-  } | undefined>(undefined)
+interface Place {
+  view: 'home' | 'pitch'
+  pitchId?: string
+  draft?: string
+  /** Changes for every new pitch, so the room starts empty */
+  visit: number
+}
 
-  // Listen to browser URL query params on initial load
+export default function DragonTankApp() {
+  const [place, setPlace] = useState<Place>({ view: 'home', visit: 0 })
+
+  // The address decides the screen, so refresh and the browser's back button work
   useEffect(() => {
-    if (typeof window !== 'undefined') {
+    const readAddress = () => {
       const params = new URLSearchParams(window.location.search)
-      if (params.get('view') === 'pitch') {
-        setView('pitch')
-      }
+      setPlace((p) => ({
+        view: params.get('view') === 'pitch' ? 'pitch' : 'home',
+        pitchId: params.get('id') ?? undefined,
+        visit: p.visit + 1
+      }))
     }
+    readAddress()
+    window.addEventListener('popstate', readAddress)
+    return () => window.removeEventListener('popstate', readAddress)
   }, [])
 
-  const handleEnterPitch = (metrics?: {
-    ask: string
-    equity: string
-    valuation: string
-  }) => {
-    if (metrics) {
-      setCustomMetrics(metrics)
-    }
-    setView('pitch')
-    if (typeof window !== 'undefined' && window.history.pushState) {
-      window.history.pushState({ view: 'pitch' }, '', '?view=pitch')
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const goTo = (address: string, next: Omit<Place, 'visit'>) => {
+    window.history.pushState({}, '', address)
+    setPlace((p) => ({ ...next, visit: p.visit + 1 }))
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }
 
-  const handleBackToHome = () => {
-    setView('home')
-    if (typeof window !== 'undefined' && window.history.pushState) {
-      window.history.pushState({ view: 'home' }, '', window.location.pathname)
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
+  const openPitch = ({ id, draft }: { id?: string; draft?: string } = {}) =>
+    goTo(id ? `?view=pitch&id=${id}` : '?view=pitch', { view: 'pitch', pitchId: id, draft })
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 selection:bg-amber-100 selection:text-amber-900">
-      <AnimatePresence mode="wait">
-        {view === 'home' && (
-          <motion.div
-            key="home"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <HomePage onEnterPitch={handleEnterPitch} />
-          </motion.div>
-        )}
-
-        {view === 'pitch' && (
-          <motion.div
-            key="pitch"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          >
-            <PitchBoardroom
-              onBackToHome={handleBackToHome}
-              initialMetrics={customMetrics}
-            />
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+  return place.view === 'home' ? (
+    <HomePage key={place.visit} onEnterPitch={openPitch} />
+  ) : (
+    <PitchBoardroom
+      key={place.visit}
+      pitchId={place.pitchId}
+      draft={place.draft}
+      onNewPitch={() => openPitch()}
+      onBackToHome={() => goTo(window.location.pathname, { view: 'home' })}
+    />
   )
 }

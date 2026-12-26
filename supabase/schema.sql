@@ -85,13 +85,9 @@ TO service_role
 USING (true)
 WITH CHECK (true);
 
--- 2) Prevent anonymous public users from reading other founders' private pitch transcripts
--- (If you add Supabase Auth later, authenticated founders can read their own sessions)
-CREATE POLICY "Allow authenticated read own sessions"
-ON public.sessions
-FOR SELECT
-TO authenticated
-USING (true);
+-- 2) Nobody else can read or write pitches. Row Level Security denies everything that has no policy.
+-- If you add login later, store the owner's user id on each row and allow only
+-- USING (auth.uid() = user_id). Never USING (true): that shows every student's pitch to every logged-in user.
 
 -- D. Policies for 'market_benchmarks' Table
 -- 1) Allow public (anon + authenticated) read-only access to Indian market benchmarks

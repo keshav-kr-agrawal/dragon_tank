@@ -1,31 +1,21 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Neutral on purpose. Colour belongs to the Dragons and to what a score means.
       colors: {
-        tank: {
-          bg: "#0B0F19",
-          card: "#121826",
-          border: "#1F293D",
-          borderLight: "#2E3A52",
-          gold: "#D4AF37",
-          goldMuted: "#A38526",
-          amber: "#D97706",
-          slate: "#334155",
-          accent: "#2563EB",
-          destructive: "#991B1B"
-        }
+        ink: '#17191E',
+        muted: '#5C6370',
+        line: '#E1E4E9',
+        surface: '#F5F6F8',
+        marigold: '#F5B41C'
       },
       fontFamily: {
-        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "Segoe UI", "sans-serif"],
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'system-ui', 'sans-serif']
       }
-    },
+    }
   },
-  plugins: [],
+  plugins: []
 }

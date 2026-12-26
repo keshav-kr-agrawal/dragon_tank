@@ -13,5 +13,5 @@ if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("PORT", 8000))
     host = os.getenv("HOST", "0.0.0.0")
-    print(f"Starting Dragon Tank India Server on http://{host}:{port}")
+    print(f"Starting Dragon Tank Server on http://{host}:{port}")
     uvicorn.run("backend.server:app", host=host, port=port, reload=True)
