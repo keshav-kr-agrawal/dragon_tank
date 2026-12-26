@@ -61,8 +61,8 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 FALLBACK_MODELS = [GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.1-flash-lite"]
 
 LLM_TIMEOUT_SECONDS = 25
-# No new attempt starts after this, so nobody waits minutes when every model is slow
-LLM_GIVE_UP_SECONDS = 40
+# A model silent for this long gets company: the next one starts as well and the first good answer wins
+LLM_BACKUP_SECONDS = 7
 # How many AI answers one server can wait for at once. Waiting costs almost no CPU.
 AI_THREADS = int(os.getenv("AI_THREADS", "64"))
 ai_threads = ThreadPoolExecutor(AI_THREADS, thread_name_prefix="ai")
@@ -375,7 +375,7 @@ def _ask_openai(model: str, system_prompt: str, user_message: str, temperature: 
 
 
 async def ask_ai(system_prompt: str, user_message: str, build, temperature: float = 0.5) -> Tuple[Any, str]:
-    """Ask each model in turn until one returns an answer that `build` accepts."""
+    """The first answer that `build` accepts. The next model starts when one fails or is slow."""
     attempts = []
     if gemini_client:
         attempts += [(_ask_gemini, m) for m in dict.fromkeys(FALLBACK_MODELS)]
@@ -384,17 +384,26 @@ async def ask_ai(system_prompt: str, user_message: str, build, temperature: floa
     if not attempts:
         raise AIUnavailable("not_configured")
 
-    started = time.monotonic()
-    for ask, model in attempts:
-        if time.monotonic() - started > LLM_GIVE_UP_SECONDS:
-            break
-        try:
-            text = await asyncio.get_running_loop().run_in_executor(
-                ai_threads, ask, model, system_prompt, user_message, temperature
+    loop = asyncio.get_running_loop()
+    running: Dict[asyncio.Future, str] = {}
+    try:
+        while attempts or running:
+            if attempts:
+                ask, model = attempts.pop(0)
+                running[loop.run_in_executor(ai_threads, ask, model, system_prompt, user_message, temperature)] = model
+            done, _ = await asyncio.wait(
+                running, timeout=LLM_BACKUP_SECONDS if attempts else None, return_when=asyncio.FIRST_COMPLETED
             )
-            return build(_parse_json(text)), model
-        except Exception as e:
-            logger.warning(f"{model} did not give a usable answer: {type(e).__name__}: {e}")
+            for answer in done:
+                model = running.pop(answer)
+                try:
+                    return build(_parse_json(answer.result())), model
+                except Exception as e:
+                    logger.warning(f"{model} did not give a usable answer: {type(e).__name__}: {e}")
+    finally:
+        # Nobody needs the slower answers any more
+        for answer in running:
+            answer.cancel()
     raise AIUnavailable("failed")
 
 

@@ -1,6 +1,8 @@
 import json
 import os
 import sys
+import threading
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -157,6 +159,42 @@ def test_pitch_moves_to_next_model_after_bad_json(api, monkeypatch):
     body = api.post("/api/pitch", json={"text": PITCH, "history": [{"role": "founder", "content": "First idea"}]}).json()
     assert len(calls) == 2 and "First idea" in calls[0]
     assert body["speaker_id"] == "roaster" and len(body["session_id"]) == 36
+
+
+def test_a_stalled_model_does_not_keep_the_student_waiting(api, monkeypatch):
+    first, second = server.FALLBACK_MODELS[:2]
+    stalled = threading.Event()
+    asked = []
+
+    def fake(model, *_):
+        asked.append(model)
+        if model == first:
+            stalled.wait(3)
+        return json.dumps(ai_answer())
+
+    monkeypatch.setattr(server, "gemini_client", object())
+    monkeypatch.setattr(server, "_ask_gemini", fake)
+    monkeypatch.setattr(server, "LLM_BACKUP_SECONDS", 0.2, raising=False)
+    started = time.time()
+    body = api.post("/api/pitch", json={"text": PITCH}).json()
+    waited = time.time() - started
+    stalled.set()
+    assert body["model"] == second and asked == [first, second] and waited < 1.5
+
+
+def test_a_slow_first_model_still_wins_if_the_backups_fail(api, monkeypatch):
+    first = server.FALLBACK_MODELS[0]
+
+    def fake(model, *_):
+        if model != first:
+            raise RuntimeError("overloaded")
+        time.sleep(0.6)
+        return json.dumps(ai_answer())
+
+    monkeypatch.setattr(server, "gemini_client", object())
+    monkeypatch.setattr(server, "_ask_gemini", fake)
+    monkeypatch.setattr(server, "LLM_BACKUP_SECONDS", 0.1, raising=False)
+    assert api.post("/api/pitch", json={"text": PITCH}).json()["model"] == first
 
 
 def test_verdict_needs_a_pitch(api):
