@@ -6,6 +6,7 @@ import time
 
 import pytest
 from fastapi.testclient import TestClient
+from google.genai import errors as genai_errors
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -195,6 +196,53 @@ def test_a_slow_first_model_still_wins_if_the_backups_fail(api, monkeypatch):
     monkeypatch.setattr(server, "_ask_gemini", fake)
     monkeypatch.setattr(server, "LLM_BACKUP_SECONDS", 0.1, raising=False)
     assert api.post("/api/pitch", json={"text": PITCH}).json()["model"] == first
+
+
+def refused(code, quota="", wait=""):
+    """The error Google's own library raises."""
+    details = [{"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": quota}]},
+               {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": wait}]
+    return genai_errors.APIError(code, {"error": {"code": code, "status": "X", "message": "no", "details": details if quota else []}})
+
+
+PER_DAY = "GenerateRequestsPerDayPerProjectPerModel-FreeTier"
+PER_MINUTE = "GenerateRequestsPerMinutePerProjectPerModel-FreeTier"
+
+
+def test_a_short_refusal_is_retried_without_the_student_noticing(api, monkeypatch):
+    models = len(server.FALLBACK_MODELS)
+    monkeypatch.setattr(server, "LLM_PAUSES", (0.05, 0.05))
+    calls = use_ai(monkeypatch, *[refused(503)] * models, json.dumps(ai_answer()))
+    assert api.post("/api/pitch", json={"text": PITCH}).status_code == 200
+    assert len(calls) == models + 1
+
+
+@pytest.mark.parametrize("error, says, tries", [
+    (refused(429, PER_DAY, "30s"), "every day by 2 PM", 1),
+    (refused(429, PER_MINUTE, "50s"), "Too many pitches", 1),
+    (refused(429, PER_MINUTE, "0.01s"), "Too many pitches", 3),
+    (refused(503), "very busy", 3),
+    (refused(400), "could not answer", 1),
+])
+def test_the_student_is_told_why_and_nobody_asks_forever(api, monkeypatch, error, says, tries):
+    monkeypatch.setattr(server, "LLM_PAUSES", (0.05, 0.05))
+    calls = use_ai(monkeypatch, *[error] * 50)
+    response = api.post("/api/pitch", json={"text": PITCH})
+    assert response.status_code == 503 and says in response.json()["detail"] and "pitch is safe" in response.json()["detail"]
+    assert len(calls) == tries * len(server.FALLBACK_MODELS)
+
+
+def test_nobody_waits_when_every_model_is_silent(api, monkeypatch):
+    silent = threading.Event()
+    monkeypatch.setattr(server, "gemini_client", object())
+    monkeypatch.setattr(server, "_ask_gemini", lambda *a: silent.wait(5))
+    monkeypatch.setattr(server, "LLM_BACKUP_SECONDS", 0.1)
+    monkeypatch.setattr(server, "LLM_GIVE_UP_SECONDS", 0.8)
+    started = time.time()
+    response = api.post("/api/pitch", json={"text": PITCH})
+    waited = time.time() - started
+    silent.set()
+    assert "very busy" in response.json()["detail"] and waited < 2
 
 
 def test_verdict_needs_a_pitch(api):

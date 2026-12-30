@@ -58,11 +58,17 @@ OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
 
 GEMINI_API_KEY = secret("GEMINI_API_KEY")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-FALLBACK_MODELS = [GEMINI_MODEL, "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+# Google counts its limits for each model separately, so every model here is another chance of an answer
+FALLBACK_MODELS = [GEMINI_MODEL, "gemini-3.1-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-3.5-flash"]
 
 LLM_TIMEOUT_SECONDS = 25
 # A model silent for this long gets company: the next one starts as well and the first good answer wins
 LLM_BACKUP_SECONDS = 7
+# When every model refused, they are asked again after these pauses, unless this much time has already gone
+LLM_PAUSES = (1.5, 4)
+LLM_LAST_START_SECONDS = 20
+# Nobody waits longer than this. A voice turn allows 50 seconds.
+LLM_GIVE_UP_SECONDS = 45
 # How many AI answers one server can wait for at once. Waiting costs almost no CPU.
 AI_THREADS = int(os.getenv("AI_THREADS", "64"))
 ai_threads = ThreadPoolExecutor(AI_THREADS, thread_name_prefix="ai")
@@ -337,7 +343,19 @@ async def save_session_to_supabase(session_id: str, transcript: List[Dict[str, A
 # AI calls: Gemini first, OpenAI as backup. If both fail we say so. We never invent a review.
 # -----------------------------------------------------------------------------
 class AIUnavailable(Exception):
-    pass
+    """The reason is not_configured, day_limit, limit, busy or failed."""
+
+
+def _why_refused(error: Exception) -> Tuple[str, float]:
+    """Why a model gave no answer, and how many seconds Google asks us to wait."""
+    code = getattr(error, "code", None) or getattr(error, "status_code", None)
+    if code == 429:
+        details = str(getattr(error, "details", ""))
+        wait = re.search(r"'retryDelay': '(\d+(?:\.\d+)?)s'", details)
+        return ("day_limit" if "PerDay" in details else "limit"), float(wait[1]) if wait else 0
+    if code in (408, 500, 502, 503, 504) or "Timeout" in type(error).__name__:
+        return "busy", 0
+    return "failed", 0
 
 
 def _parse_json(text: str) -> Any:
@@ -385,33 +403,54 @@ async def ask_ai(system_prompt: str, user_message: str, build, temperature: floa
         raise AIUnavailable("not_configured")
 
     loop = asyncio.get_running_loop()
-    running: Dict[asyncio.Future, str] = {}
+    started = time.monotonic()
+    pauses = list(LLM_PAUSES)
+    running: Dict[asyncio.Future, Tuple[Any, str]] = {}
+    reasons: List[str] = []
+    again: List[Tuple[float, Any]] = []
     try:
         while attempts or running:
+            left = started + LLM_GIVE_UP_SECONDS - time.monotonic()
+            if left <= 0:
+                reasons.append("busy")
+                break
             if attempts:
                 ask, model = attempts.pop(0)
-                running[loop.run_in_executor(ai_threads, ask, model, system_prompt, user_message, temperature)] = model
+                running[loop.run_in_executor(ai_threads, ask, model, system_prompt, user_message, temperature)] = (ask, model)
             done, _ = await asyncio.wait(
-                running, timeout=LLM_BACKUP_SECONDS if attempts else None, return_when=asyncio.FIRST_COMPLETED
+                running, timeout=min(left, LLM_BACKUP_SECONDS) if attempts else left, return_when=asyncio.FIRST_COMPLETED
             )
             for answer in done:
-                model = running.pop(answer)
+                ask, model = running.pop(answer)
                 try:
                     return build(_parse_json(answer.result())), model
                 except Exception as e:
                     logger.warning(f"{model} did not give a usable answer: {type(e).__name__}: {e}")
+                    reason, wait = _why_refused(e)
+                    reasons.append(reason)
+                    if reason in ("limit", "busy"):
+                        again.append((wait, (ask, model)))
+            if not attempts and not running and again and pauses:
+                # Short refusals are common on a busy day. Waiting a moment here saves the student a Try again.
+                pause = max(pauses.pop(0), min(wait for wait, _ in again))
+                if time.monotonic() - started + pause <= LLM_LAST_START_SECONDS:
+                    await asyncio.sleep(pause)
+                    attempts = [a for wait, a in again if wait <= pause]
+                    again = [(wait - pause, a) for wait, a in again if wait > pause]
     finally:
         # Nobody needs the slower answers any more
         for answer in running:
             answer.cancel()
-    raise AIUnavailable("failed")
+    raise AIUnavailable(next((r for r in ("limit", "busy", "day_limit") if r in reasons), "failed"))
 
 
 def ai_error(error: AIUnavailable) -> HTTPException:
-    if str(error) == "not_configured":
-        message = "The Dragons are not connected yet. Add GEMINI_API_KEY to backend/.env and restart the server."
-    else:
-        message = "The Dragons could not answer just now. Your pitch is safe. Please try again in a moment."
+    message = {
+        "not_configured": "The Dragons are not connected yet. Add GEMINI_API_KEY to backend/.env and restart the server.",
+        "day_limit": "The Dragons have used up their free answers for the day. Your pitch is safe. The limit starts fresh every day by 2 PM India time.",
+        "limit": "Too many pitches at once for the Dragons. Your pitch is safe. Please try again in a minute.",
+        "busy": "Google's AI is very busy right now. Your pitch is safe. Please try again in a minute.",
+    }.get(str(error), "The Dragons could not answer just now. Your pitch is safe. Please try again in a moment.")
     return HTTPException(status_code=503, detail=message)
 
 
