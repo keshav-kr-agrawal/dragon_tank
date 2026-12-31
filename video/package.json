@@ -1,0 +1,28 @@
+{
+  "name": "dragon-tank-launch-film",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Dragon Tank launch film, built with Remotion",
+  "scripts": {
+    "studio": "remotion studio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/anek-latin": "6.0.2",
+    "@fontsource-variable/plus-jakarta-sans": "6.0.2",
+    "@remotion/cli": "4.0.553",
+    "@remotion/fonts": "4.0.553",
+    "@remotion/media": "4.0.553",
+    "@remotion/transitions": "4.0.553",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.553",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/three": "0.188.0",
+    "typescript": "5.9.3"
+  }
+}

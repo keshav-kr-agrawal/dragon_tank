@@ -1,0 +1,329 @@
+[
+ {
+  "session_id": "0040a887-70ab-4e8a-a99a-e9c557068a4c",
+  "model": "local",
+  "receipt": null,
+  "memory": {
+   "payload": "{\"pitch_id\":\"0040a887-70ab-4e8a-a99a-e9c557068a4c\",\"project\":{\"name\":\"Midnight Tiffin\",\"one_liner\":\"Hot meals delivered to hostel students after 11 pm.\",\"customer\":\"hostel students\",\"problem\":\"late night hunger\",\"stage\":\"idea\",\"price_inr\":120.0,\"unit_cost_inr\":102.0,\"monthly_fixed_cost_inr\":18000.0},\"pillars\":{\"need\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"All our friends say it is a great idea.\",\"why\":\"The founder claims friends like it, but this is not proof of a market need.\",\"raise_it\":\"Provide data on how many students actually order late-night food currently.\"},\"money\":{\"score\":2.0,\"evidence\":\"claimed\",\"proof\":\"Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.\",\"why\":\"The unit economics are very thin, leaving little room for error or marketing.\",\"raise_it\":\"Show a path to a higher contribution margin.\"},\"feasibility\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"We cook hot meals and bring them to hostel students after 11 pm.\",\"why\":\"The founder has a plan but hasn't shown any operational execution or logistics.\",\"raise_it\":\"Provide a plan for kitchen space and food safety.\"},\"scale\":{\"score\":null,\"evidence\":\"not_discussed\",\"proof\":\"\",\"why\":\"You have not talked about this yet.\",\"raise_it\":\"Explain how the business will reach other hostels or areas.\"}},\"said\":[\"098d8e0b9db35dc7813d\"],\"tasks\":[\"26d0e6af36907f3b3659\",\"636ce0dae3b42c9a11bc\"],\"ledger\":{\"revision\":1,\"baseline\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"preview\":null,\"scenario\":0,\"history\":[{\"revision\":1,\"kind\":\"accepted\",\"scenario\":null,\"changes\":[{\"field\":\"price\",\"from\":null,\"to\":12000,\"op\":\"set\",\"value\":\"120\"},{\"field\":\"ingredients\",\"from\":null,\"to\":6000,\"op\":\"set\",\"value\":\"60\"},{\"field\":\"delivery\",\"from\":null,\"to\":3500,\"op\":\"set\",\"value\":\"35\"},{\"field\":\"other\",\"from\":null,\"to\":700,\"op\":\"set\",\"value\":\"7\"},{\"field\":\"volume\",\"from\":null,\"to\":1400,\"op\":\"set\",\"value\":\"1400\"},{\"field\":\"fixed\",\"from\":null,\"to\":1800000,\"op\":\"set\",\"value\":\"18000\"}],\"before\":{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},\"values\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}}],\"undo\":[{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null}],\"pending\":null,\"ask\":null,\"offers\":[]}}",
+   "signature": "c1d951145d85e0f345d4b36d909738e7142d7e72d16db75c40663c5b9009f5e6"
+  },
+  "kind": "turn",
+  "calculator": "You need 1,000 orders a month to pay your fixed costs.",
+  "ledger": {
+   "revision": 1,
+   "baseline": {
+    "values": {
+     "price": 12000,
+     "ingredients": 6000,
+     "delivery": 3500,
+     "other": 700,
+     "volume": 1400,
+     "fixed": 1800000
+    },
+    "result": {
+     "missing": [],
+     "contribution": 1800,
+     "margin": "15",
+     "margin_note": null,
+     "monthly": 2520000,
+     "break_even": 1000,
+     "break_even_note": null
+    }
+   },
+   "preview": null,
+   "last": {
+    "kind": "accepted",
+    "revision": 1,
+    "changes": [
+     {
+      "field": "price",
+      "from": null,
+      "to": 12000,
+      "op": "set",
+      "value": "120"
+     },
+     {
+      "field": "ingredients",
+      "from": null,
+      "to": 6000,
+      "op": "set",
+      "value": "60"
+     },
+     {
+      "field": "delivery",
+      "from": null,
+      "to": 3500,
+      "op": "set",
+      "value": "35"
+     },
+     {
+      "field": "other",
+      "from": null,
+      "to": 700,
+      "op": "set",
+      "value": "7"
+     },
+     {
+      "field": "volume",
+      "from": null,
+      "to": 1400,
+      "op": "set",
+      "value": "1400"
+     },
+     {
+      "field": "fixed",
+      "from": null,
+      "to": 1800000,
+      "op": "set",
+      "value": "18000"
+     }
+    ],
+    "before": {
+     "values": {
+      "price": null,
+      "ingredients": null,
+      "delivery": null,
+      "other": null,
+      "volume": null,
+      "fixed": null
+     },
+     "result": {
+      "missing": [
+       "price",
+       "ingredients",
+       "delivery",
+       "other"
+      ],
+      "contribution": null,
+      "margin": null,
+      "margin_note": null,
+      "monthly": null,
+      "break_even": null,
+      "break_even_note": "unknown"
+     }
+    },
+    "after": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    }
+   },
+   "history": [
+    {
+     "revision": 1,
+     "kind": "accepted",
+     "scenario": null,
+     "changes": [
+      {
+       "field": "price",
+       "from": null,
+       "to": 12000,
+       "op": "set",
+       "value": "120"
+      },
+      {
+       "field": "ingredients",
+       "from": null,
+       "to": 6000,
+       "op": "set",
+       "value": "60"
+      },
+      {
+       "field": "delivery",
+       "from": null,
+       "to": 3500,
+       "op": "set",
+       "value": "35"
+      },
+      {
+       "field": "other",
+       "from": null,
+       "to": 700,
+       "op": "set",
+       "value": "7"
+      },
+      {
+       "field": "volume",
+       "from": null,
+       "to": 1400,
+       "op": "set",
+       "value": "1400"
+      },
+      {
+       "field": "fixed",
+       "from": null,
+       "to": 1800000,
+       "op": "set",
+       "value": "18000"
+      }
+     ],
+     "contribution": 1800
+    }
+   ],
+   "can_undo": true,
+   "ask": null,
+   "offers": [],
+   "question": "",
+   "story": {
+    "first": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    },
+    "crises": [],
+    "final": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    }
+   }
+  },
+  "speaker_id": "roaster",
+  "reply": "Your business model is currently a disaster because your contribution margin is only 15 percent. You are barely making any money after paying for ingredients and delivery. If a single delivery goes wrong or a customer asks for a refund, you are losing money on that order. You are also relying on 'friends' saying it is a good idea, which is not a business metric. You need to find a way to either lower your delivery and ingredient costs or increase your price to ensure you aren't just working for free.",
+  "question": "What is the exact cost of ingredients and delivery for a single meal, and how much of that cost can you reduce if you buy in bulk?",
+  "key_terms": [
+   "contribution margin",
+   "business metric"
+  ],
+  "project": {
+   "name": "Midnight Tiffin",
+   "one_liner": "Hot meals delivered to hostel students after 11 pm.",
+   "customer": "hostel students",
+   "problem": "late night hunger",
+   "stage": "idea",
+   "price_inr": 120.0,
+   "unit_cost_inr": 102.0,
+   "monthly_fixed_cost_inr": 18000.0
+  },
+  "assessment": {
+   "score": 21,
+   "verdict": "Not proven yet",
+   "judged": 3,
+   "limit": "",
+   "pillars": {
+    "need": {
+     "score": 3.0,
+     "evidence": "claimed",
+     "proof": "All our friends say it is a great idea.",
+     "why": "The founder claims friends like it, but this is not proof of a market need.",
+     "raise_it": "Provide data on how many students actually order late-night food currently."
+    },
+    "money": {
+     "score": 2.0,
+     "evidence": "claimed",
+     "proof": "Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.",
+     "why": "The unit economics are very thin, leaving little room for error or marketing.",
+     "raise_it": "Show a path to a higher contribution margin."
+    },
+    "feasibility": {
+     "score": 3.0,
+     "evidence": "claimed",
+     "proof": "We cook hot meals and bring them to hostel students after 11 pm.",
+     "why": "The founder has a plan but hasn't shown any operational execution or logistics.",
+     "raise_it": "Provide a plan for kitchen space and food safety."
+    },
+    "scale": {
+     "score": null,
+     "evidence": "not_discussed",
+     "proof": "",
+     "why": "You have not talked about this yet.",
+     "raise_it": "Explain how the business will reach other hostels or areas."
+    }
+   },
+   "numbers": [
+    {
+     "label": "Contribution margin",
+     "value": "15%",
+     "working": "(₹120 − ₹102) ÷ ₹120",
+     "reading": "Thin. One discount, refund or delivery problem can wipe this out.",
+     "tone": "warn"
+    },
+    {
+     "label": "Break-even",
+     "value": "1,000 a month",
+     "working": "₹18,000 ÷ ₹18",
+     "reading": "You need 1,000 sales every month just to stop losing money.",
+     "tone": "warn"
+    }
+   ]
+  },
+  "plan": {
+   "question": "What is the exact cost of ingredients and delivery for a single meal, and how much of that cost can you reduce if you buy in bulk?",
+   "answer_tips": [
+    "Provide a breakdown of ingredient costs for a bulk order vs. a single order.",
+    "Explain how you will reduce the ₹35 delivery cost per meal.",
+    "State a specific target profit margin per meal."
+   ],
+   "strongest_point": "",
+   "red_flags": [
+    "Extremely low contribution margin (15%) leaves no room for marketing or errors.",
+    "Reliance on 'friend' feedback instead of actual customer data.",
+    "High delivery cost relative to the price point."
+   ],
+   "next_steps": [
+    {
+     "task": "Calculate bulk ingredient costs",
+     "how": "Go to a local wholesale market, find the price for 10kg of your main ingredients, and calculate the cost per meal.",
+     "done_when": "Provide the new per-meal cost.",
+     "effort": "500 rupees"
+    },
+    {
+     "task": "Test delivery feasibility",
+     "how": "Manually deliver 5 meals to 5 different students and record the exact time and cost of each delivery.",
+     "done_when": "Provide the average cost and time per delivery.",
+     "effort": "500 rupees"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Ordering from nearby restaurants or local shops",
+     "why": "These are established options with existing delivery systems."
+    }
+   ],
+   "contradictions": []
+  },
+  "votes": []
+ }
+]

@@ -1,0 +1,46 @@
+{
+ "about": "A fictional student business, invented for the film.",
+ "steps": [
+  {
+   "do": "say",
+   "text": "We run Midnight Tiffin. We cook hot meals and bring them to hostel students after 11 pm. We charge ₹120 for one meal. Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7. Our fixed costs are ₹18,000 a month. We expect 1,400 orders a month. All our friends say it is a great idea."
+  },
+  {
+   "do": "explain",
+   "term": "contribution margin"
+  },
+  {
+   "do": "say",
+   "text": "The ₹60 and the ₹35 are real. We kept every receipt. We ran it for one month from one hostel kitchen: 1,400 orders from 210 students, and 92 of them ordered again. Buying in bulk did not bring the cost down."
+  },
+  {
+   "do": "numbers",
+   "action": "edit",
+   "edits": [
+    {
+     "field": "ingredients",
+     "value": 72
+    }
+   ],
+   "what_if": true
+  },
+  {
+   "do": "numbers",
+   "action": "edit",
+   "edits": [
+    {
+     "field": "price",
+     "value": 130
+    }
+   ],
+   "what_if": true
+  },
+  {
+   "do": "numbers",
+   "action": "accept"
+  },
+  {
+   "do": "verdict"
+  }
+ ]
+}

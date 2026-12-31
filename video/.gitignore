@@ -1,0 +1,12 @@
+node_modules/
+# Large or rebuilt from the scripts. README.md says how.
+output/*.mp4
+output/parts/
+output/draft-parts/
+public/captures/
+public/audio/
+public/music/
+public/sfx/
+public/narration/*.wav
+missing-prompt.txt
+__pycache__/

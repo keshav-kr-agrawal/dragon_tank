@@ -1,0 +1,15 @@
+{
+  "fps": 30,
+  "bpm": 100,
+  "about": "One bar is 4 beats, 2.4 seconds or 72 frames. Scenes start and end on bars, so the cut and the music agree.",
+  "scenes": [
+    { "id": "hook", "bars": 4.5 },
+    { "id": "problem", "bars": 4 },
+    { "id": "reveal", "bars": 4.5 },
+    { "id": "investors", "bars": 7 },
+    { "id": "demo", "bars": 11.5 },
+    { "id": "numbers", "bars": 7.5 },
+    { "id": "change", "bars": 5 },
+    { "id": "finale", "bars": 5.5 }
+  ]
+}
