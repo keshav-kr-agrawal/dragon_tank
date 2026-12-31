@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "output"
 EXPECT = {
-    "DragonTank-4K.mp4": (3840, 2160, 118.8), "DragonTank-1080p.mp4": (1920, 1080, 118.8), "DragonTank-Teaser.mp4": (1920, 1080, 30.0),
+    "DragonTank-4K.mp4": (3840, 2160, 118.8), "DragonTank-4K-share.mp4": (3840, 2160, 118.8), "DragonTank-1080p.mp4": (1920, 1080, 118.8), "DragonTank-Teaser.mp4": (1920, 1080, 30.0),
 }
 
 

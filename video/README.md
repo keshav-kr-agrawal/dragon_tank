@@ -5,6 +5,7 @@ A film of 1 minute 59 seconds, made entirely from code: the product's own Dragon
 | File in `output/` | |
 |---|---|
 | `DragonTank-4K.mp4` | the film, native 4K, with subtitles in the picture |
+| `DragonTank-4K-share.mp4` | a smaller 4K copy for sending, made by hand from the first one with FFmpeg |
 | `DragonTank-1080p.mp4` | the same film in 1920 x 1080 |
 | `DragonTank-Teaser.mp4` | 30 seconds, 1920 x 1080 |
 | `DragonTank-Subtitles.srt` | subtitles as a file |
