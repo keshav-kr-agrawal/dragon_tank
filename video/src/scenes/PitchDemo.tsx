@@ -61,7 +61,7 @@ export const PitchDemo: React.FC = () => {
       <AbsoluteFill>
         <InvestorBoardroom shot={speaking} />
         <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(10,9,11,.86) 0%, rgba(10,9,11,.62) 40%, transparent 64%)' }} />
-        <DialogueBubble text={'“If a single delivery\ngoes wrong or a customer\nasks for a refund, you are\nlosing money on that order.”'} source="From the reply in the app, word for word. Voiced for this film." from={SPEAKS.from + 3} to={SPEAKS.to} step={8.6} accent={['losing', 'money']} style={{ left: 110, width: 1050 }} />
+        <DialogueBubble text={'“If a single delivery\ngoes wrong or a customer\nasks for a refund, you are\nlosing money on that order.”'} source="From the reply in the app, word for word. Voiced for this film." from={SPEAKS.from + 3} to={SPEAKS.to} step={8.6} size={78} accent={['losing', 'money']} style={{ left: 110, width: 980 }} />
         <div style={{ position: 'absolute', left: 110, top: 262 }}><VoiceWaveform file="narration/demo-dragon.wav" from={184} /></div>
       </AbsoluteFill>
     )

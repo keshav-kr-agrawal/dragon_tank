@@ -10,7 +10,7 @@ A film of 1 minute 59 seconds, made entirely from code: the product's own Dragon
 | `DragonTank-Subtitles.srt` | subtitles as a file |
 | `DragonTank-Thumbnail.png` | 3840 x 2160 |
 
-The videos are not in Git because of their size. The scripts below make them again.
+The videos and the thumbnail (13 MB) are not in Git because of their size. The scripts below make them again.
 
 ## Look at it
 ```bash
@@ -58,7 +58,7 @@ node scripts/render-video.mjs
 ```bash
 python scripts/validate-video.py
 ```
-`--draft` renders a small version. `--again=demo,numbers` renders only those scenes again.
+`--hd` skips 4K and draws the 1080p film and the teaser directly, about three times as quick. `--draft` renders a small version. `--again=demo,numbers` renders only those scenes again.
 
 ## Where to change what
 | To change | Edit |

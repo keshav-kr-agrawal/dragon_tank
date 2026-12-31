@@ -26,8 +26,8 @@ const CARDS: Card[] = [
   { praise: 'You will be rich', hides: 'Orders to break even', blank: 'Not known', x: -330, y: 235, z: 60, at: 21, wave: 2 },
   { praise: 'Love it', hides: 'Someone copies it', blank: 'No plan', x: 760, y: -150, z: -60, at: 26, wave: 1 },
   { praise: 'How has nobody done this?', hides: 'Refunds and wasted food', blank: '₹ ?', x: -640, y: -390, z: -220, at: 31, wave: 0 },
-  { praise: 'Genius', hides: 'Who orders twice?', blank: 'Never asked', x: 20, y: -75, z: -260, at: 36, wave: 2 },
-  { praise: 'Can I invest?', hides: 'The cook quits', blank: 'No plan', x: 830, y: 270, z: -140, at: 41, wave: 1 },
+  { praise: 'Genius', hides: 'Who orders twice?', blank: 'Never asked', x: -70, y: -120, z: -260, at: 36, wave: 2 },
+  { praise: 'Can I invest?', hides: 'The cook quits', blank: 'No plan', x: 735, y: 262, z: -140, at: 41, wave: 1 },
   { praise: 'Just launch it', hides: 'Cost of one new customer', blank: '₹ ?', x: 210, y: 345, z: -200, at: 46, wave: 0 }
 ]
 const WAVES = [122, 161, 209] // "The costs", "The risks", "The questions"
