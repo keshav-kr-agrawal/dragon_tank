@@ -3,10 +3,10 @@ import { useCurrentFrame } from 'remotion'
 import manifest from '../data/narration-manifest.json'
 import { color, font } from '../theme'
 
-/** Two lines at most, always in the same place, in the strip that every scene leaves free */
+/** A line that stands large in the picture (`on_screen`) is not repeated here, only in the SRT file. Two lines at most, always in the same place, in the strip that every scene leaves free */
 export const SubtitleTrack: React.FC<{ offset?: number }> = ({ offset = 0 }) => {
   const frame = useCurrentFrame() + offset
-  const line = manifest.lines.flatMap((l) => l.subtitles).find((s) => frame >= s.from && frame < s.to)
+  const line = manifest.lines.filter((l) => !l.on_screen).flatMap((l) => l.subtitles).find((s) => frame >= s.from && frame < s.to)
   if (!line) return null
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 40, display: 'flex', justifyContent: 'center' }}>

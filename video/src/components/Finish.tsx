@@ -8,7 +8,7 @@ export const Finish: React.FC = () => {
   const y = (frame * 331) % 512
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      <AbsoluteFill style={{ background: 'radial-gradient(75% 80% at 50% 48%, transparent 55%, rgba(0,0,0,.34) 100%)' }} />
+      <AbsoluteFill style={{ background: 'radial-gradient(75% 80% at 50% 48%, transparent 55%, rgba(0,0,0,.16) 100%)' }} />
       <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, backgroundSize: '512px', backgroundPosition: `${x}px ${y}px`, opacity: 0.055 }} />
     </AbsoluteFill>
   )

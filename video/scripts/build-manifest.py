@@ -70,7 +70,7 @@ for line in json.loads((DATA / "narration.json").read_text()):
         else:
             groups.append([sentence, cuts[i], cuts[i + 1]])
     lines.append({
-        "id": line["id"], "scene": line["scene"], "voice": line["voice"], "file": f"narration/{line['id']}.wav", "text": text,
+        "id": line["id"], "scene": line["scene"], "voice": line["voice"], "file": f"narration/{line['id']}.wav", "text": text, "on_screen": line.get("on_screen", False),
         "start": start, "end": end, "seconds": round(seconds, 3), "sentences": [round(c * FPS) for c in cuts[:-1]],
         "subtitles": [{"text": two_lines(t), "from": start + round(a * FPS), "to": start + round(b * FPS)} for t, a, b in groups],
     })

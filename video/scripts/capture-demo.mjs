@@ -110,6 +110,7 @@ const letGo = async () => {
 const out = existsSync(path.join(DATA, 'captures.json')) ? JSON.parse(readFileSync(path.join(DATA, 'captures.json'))) : { clips: {} }
 Object.assign(out, { viewport: VIEW, scale: SCALE })
 let clip = null
+const left = new Set(wanted)
 const start = (name) => {
   const keep = !wanted.length || wanted.includes(name)
   clip = { name, frames: [], boxes: {}, marks: {}, count: 0, last: null, keep, dir: path.join(ROOT, 'public/captures', name) }
@@ -135,9 +136,16 @@ const roll = async (n, each) => {
   }
 }
 const end = () => {
-  if (clip.keep) out.clips[clip.name] = { frames: clip.frames, boxes: clip.boxes, marks: clip.marks }
-  writeFileSync(path.join(DATA, 'captures.json'), JSON.stringify(out))
+  if (clip.keep) {
+    // Another run may film other clips at the same time
+    if (existsSync(path.join(DATA, 'captures.json'))) out.clips = JSON.parse(readFileSync(path.join(DATA, 'captures.json'))).clips
+    out.clips[clip.name] = { frames: clip.frames, boxes: clip.boxes, marks: clip.marks }
+    writeFileSync(path.join(DATA, 'captures.json'), JSON.stringify(out))
+  }
   console.log(clip.name, clip.frames.length, 'frames', clip.count, 'pictures', JSON.stringify(clip.marks))
+  // Nothing after the last wanted clip has to be played
+  if (clip.keep) left.delete(clip.name)
+  if (wanted.length && left.size === 0) process.exit()
 }
 const input = page.getByLabel('Your pitch or answer')
 const type = async (text, frames) => {
@@ -177,7 +185,6 @@ await untilStill(); mark('done')
 await roll(20)
 await box('reply', page.locator('[data-message]').last()); await box('score', '[data-stage-thing="Score tab"]')
 end()
-if (process.env.STOP === 'pitch') { await browser.close(); process.exit() }
 
 start('term')
 const term = page.locator('[data-message]').last().getByText(steps.find((s) => s.do === 'explain').term, { exact: false }).last()
@@ -202,7 +209,9 @@ await untilStill(); mark('done')
 await box('score', '[data-stage-thing="Score tab"]')
 await box('reply', page.locator('[data-message]').last())
 await roll(8); mark('scoreTab')
-await page.locator('[data-stage-thing="Score tab"]').click()
+await box('scoreUp', page.getByText('Score up').first())
+await box('question', page.locator('[data-message]').last().locator('p', { hasText: '?' }).last())
+await page.locator('[data-stage-thing="Score tab"]').first().click()
 await roll(60)
 await box('notebook', 'aside[aria-label="Notebook"]')
 end()

@@ -35,6 +35,8 @@ export const AnimatedLineChart: React.FC<{ plans: Plan[]; fixed: number; orders:
   const profit = left * orders - fixed
   const tint = target.tint
   const reach = Math.min(MAX_X, (Y[1] + fixed) / left) * draw
+  // Steps to the left when the founder's own month stands close by
+  const aside = -70 * (1 - Math.min(1, Math.max(0, (crossing - orders - 200) / 600)))
   const text = { fontFamily: font.body, fontSize: 25, fill: color.dim }
   return (
     <svg width={W + 40} height={H + 60} viewBox={`-4 -10 ${W + 40} ${H + 60}`} style={{ overflow: 'visible' }}>
@@ -56,13 +58,13 @@ export const AnimatedLineChart: React.FC<{ plans: Plan[]; fixed: number; orders:
       <g opacity={show}>
         <line x1={x(orders)} x2={x(orders)} y1={y(0)} y2={y(profit)} stroke={profit < 0 ? color.loss : color.gain} strokeWidth={4} />
         <circle cx={x(orders)} cy={y(profit)} r={11} fill={profit < 0 ? color.loss : color.gain} stroke={color.obsidian} strokeWidth={4} />
-        <text x={x(orders) + 26} y={y(profit) + (profit < 0 ? 46 : 44)} style={{ fontFamily: font.display, fontSize: 48, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} fill={profit < 0 ? color.loss : color.gain}>{rupees(Math.round(profit / 100) * 100)}</text>
-        <text x={x(orders) + 26} y={y(profit) + (profit < 0 ? 78 : 76)} {...text}>at 1,400 orders</text>
+        <text x={x(orders) + 26} y={y(profit) + (profit < 0 ? 46 : 8)} style={{ fontFamily: font.display, fontSize: 48, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} fill={profit < 0 ? color.loss : color.gain}>{rupees(Math.round(profit / 100) * 100)}</text>
+        <text x={x(orders) + 26} y={y(profit) + (profit < 0 ? 78 : 40)} {...text}>at 1,400 orders</text>
       </g>
       {/* Break-even */}
       <g opacity={show} transform={`translate(${x(Math.min(crossing, MAX_X))} ${y(0)})`}>
         <circle r={12} fill={color.obsidian} stroke={tint} strokeWidth={6} />
-        <g transform="translate(0 -30)" textAnchor="middle">
+        <g transform={`translate(${aside} -30)`} textAnchor="middle">
           <text style={{ fontFamily: font.display, fontSize: 60, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} fill={color.paper}>{(steady ? settled.breakEven : Math.ceil(crossing / 5) * 5).toLocaleString('en-IN')}</text>
           <text y={-58} {...text}>Break-even</text>
         </g>

@@ -38,7 +38,7 @@ export const FinancialSimulation: React.FC = () => {
     { from: COSTS + 40, to: END, view: lookAt(book, 1.42, 338, -10) }
   ])
   const alarm = move(f, COSTS + 6, COSTS + 30, 0, 1) * (1 - move(f, PRICE + 6, PRICE + 40, 0, 1))
-  const heads: [number, number, string][] = [[14, COSTS, 'Your plan today'], [COSTS + 4, PRICE, 'Ingredients up 20%'], [PRICE + 4, KEEP + 24, 'Price from ₹120 to ₹130'], [KEEP + 28, END + 30, 'Calculated in code. Never guessed.']]
+  const heads: [number, number, string][] = [[14, COSTS, 'Your plan today'], [COSTS + 10, PRICE, 'Ingredients up 20%'], [PRICE + 10, KEEP + 24, 'Price from ₹120 to ₹130'], [KEEP + 34, END + 30, 'Calculated in code. Never guessed.']]
   return (
     <AbsoluteFill style={{ backgroundColor: color.obsidian }}>
       <AbsoluteFill style={{ background: 'radial-gradient(70% 80% at 72% 45%, #2b1e10 0%, #15100d 55%, #0a090b 100%)' }} />
@@ -58,9 +58,9 @@ export const FinancialSimulation: React.FC = () => {
       </ProductBrowserFrame>
       <div style={{ position: 'absolute', left: 940, top: 96, width: 900, opacity: move(f, 10, 28, 0, 1) }}>
         {heads.map(([from, to, text]) => f >= from && f < to + 10 && (
-          <div key={text} style={{ position: 'absolute' }}><AnimatedWordReveal text={text} at={from} out={to} step={2} size={66} align="left" style={{ whiteSpace: 'nowrap' }} /></div>
+          <div key={text} style={{ position: 'absolute' }}><AnimatedWordReveal text={text} at={from} out={to} step={2} size={58} align="left" style={{ whiteSpace: 'nowrap' }} /></div>
         ))}
-        <Label style={{ position: 'absolute', top: 82 }}>Profit in a month, after fixed costs</Label>
+        <Label style={{ position: 'absolute', top: 76 }}>Profit in a month, after fixed costs</Label>
       </div>
       <div style={{ position: 'absolute', left: 950, top: 256 }}><AnimatedLineChart plans={PLANS} fixed={18000} orders={1400} start={16} /></div>
       <Label opacity={move(f, 40, 60, 0, 1)} style={{ position: 'absolute', left: 950, top: 880, fontSize: 23 }}>Chart drawn for this film from the app’s results.</Label>

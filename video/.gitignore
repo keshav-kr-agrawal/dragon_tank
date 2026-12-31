@@ -10,3 +10,4 @@ public/sfx/
 public/narration/*.wav
 missing-prompt.txt
 __pycache__/
+output/hd-parts/

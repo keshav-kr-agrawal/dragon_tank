@@ -25,6 +25,7 @@ export const ProductReveal: React.FC = () => {
         <AnimatedWordReveal text={'Pitch.\nGet challenged.\nBuild stronger.'} at={94} step={[0, 102, 106, 143, 148]} size={112} align="left" accent={['stronger']} />
       </div>
       <ProductBrowserFrame
+        floor={false}
         view={{ x: VIEW.width / 2, y: VIEW.height / 2, zoom: 0.93 + (f - OPEN) * 0.00028 + leave * 0.5 }}
         tilt={{ x: 3 + drift(f, 2) * 0.6, y: -19 + 6 * move(f, OPEN, 324, 0, 1, ease.inOut) }}
         style={{ transform: `translate(${705 + (1 - enter) * 900 - leave * 330}px, ${30 + drift(f, 4) * 5}px)`, opacity: Math.min(1, enter * 2) * (1 - leave * 0.9) }}

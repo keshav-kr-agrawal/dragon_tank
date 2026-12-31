@@ -40,7 +40,8 @@ export const ProductBrowserFrame: React.FC<{
   style?: React.CSSProperties
   /** Drawn over the page and moved with it: the cursor, a spotlight */
   over?: React.ReactNode
-}> = ({ children, view, tilt = { x: 0, y: 0 }, style, over }) => (
+  floor?: boolean
+}> = ({ children, view, tilt = { x: 0, y: 0 }, style, over, floor = true }) => (
   <div style={{ position: 'absolute', inset: 0, perspective: 2400, ...style }}>
     <div
       style={{
@@ -56,6 +57,8 @@ export const ProductBrowserFrame: React.FC<{
       </div>
       {over}
     </div>
+    {/* A shadow under the page, where the subtitles stand */}
+    {floor && <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 230, background: 'linear-gradient(180deg, transparent 0%, rgba(10,9,11,.9) 52%, #0a090b 100%)' }} />}
   </div>
 )
 

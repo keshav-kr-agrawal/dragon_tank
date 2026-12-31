@@ -71,7 +71,8 @@ export const PitchDemo: React.FC = () => {
     const tap = centre(term.boxes.term)
     const view = CameraPan(f, [
       { from: TERM, to: 404, view: lookAt(term.boxes.term, 1.62, 30, 60) },
-      { from: 440, to: 566, view: lookAt(term.boxes.notebook, 1.62, -80, -120) }
+      { from: 440, to: 476, view: lookAt(term.boxes.notebook, 1.62, -80, -110) },
+      { from: 506, to: 566, view: lookAt(term.boxes.notebook, 1.62, -80, 95) }
     ])
     return (
       <AbsoluteFill>

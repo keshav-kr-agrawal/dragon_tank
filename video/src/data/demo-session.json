@@ -1,11 +1,11 @@
 [
  {
-  "session_id": "0040a887-70ab-4e8a-a99a-e9c557068a4c",
+  "session_id": "885967d5-0de4-4264-9994-5b8119d4c9b5",
   "model": "local",
   "receipt": null,
   "memory": {
-   "payload": "{\"pitch_id\":\"0040a887-70ab-4e8a-a99a-e9c557068a4c\",\"project\":{\"name\":\"Midnight Tiffin\",\"one_liner\":\"Hot meals delivered to hostel students after 11 pm.\",\"customer\":\"hostel students\",\"problem\":\"late night hunger\",\"stage\":\"idea\",\"price_inr\":120.0,\"unit_cost_inr\":102.0,\"monthly_fixed_cost_inr\":18000.0},\"pillars\":{\"need\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"All our friends say it is a great idea.\",\"why\":\"The founder claims friends like it, but this is not proof of a market need.\",\"raise_it\":\"Provide data on how many students actually order late-night food currently.\"},\"money\":{\"score\":2.0,\"evidence\":\"claimed\",\"proof\":\"Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.\",\"why\":\"The unit economics are very thin, leaving little room for error or marketing.\",\"raise_it\":\"Show a path to a higher contribution margin.\"},\"feasibility\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"We cook hot meals and bring them to hostel students after 11 pm.\",\"why\":\"The founder has a plan but hasn't shown any operational execution or logistics.\",\"raise_it\":\"Provide a plan for kitchen space and food safety.\"},\"scale\":{\"score\":null,\"evidence\":\"not_discussed\",\"proof\":\"\",\"why\":\"You have not talked about this yet.\",\"raise_it\":\"Explain how the business will reach other hostels or areas.\"}},\"said\":[\"098d8e0b9db35dc7813d\"],\"tasks\":[\"26d0e6af36907f3b3659\",\"636ce0dae3b42c9a11bc\"],\"ledger\":{\"revision\":1,\"baseline\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"preview\":null,\"scenario\":0,\"history\":[{\"revision\":1,\"kind\":\"accepted\",\"scenario\":null,\"changes\":[{\"field\":\"price\",\"from\":null,\"to\":12000,\"op\":\"set\",\"value\":\"120\"},{\"field\":\"ingredients\",\"from\":null,\"to\":6000,\"op\":\"set\",\"value\":\"60\"},{\"field\":\"delivery\",\"from\":null,\"to\":3500,\"op\":\"set\",\"value\":\"35\"},{\"field\":\"other\",\"from\":null,\"to\":700,\"op\":\"set\",\"value\":\"7\"},{\"field\":\"volume\",\"from\":null,\"to\":1400,\"op\":\"set\",\"value\":\"1400\"},{\"field\":\"fixed\",\"from\":null,\"to\":1800000,\"op\":\"set\",\"value\":\"18000\"}],\"before\":{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},\"values\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}}],\"undo\":[{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null}],\"pending\":null,\"ask\":null,\"offers\":[]}}",
-   "signature": "c1d951145d85e0f345d4b36d909738e7142d7e72d16db75c40663c5b9009f5e6"
+   "payload": "{\"pitch_id\":\"885967d5-0de4-4264-9994-5b8119d4c9b5\",\"project\":{\"name\":\"Midnight Tiffin\",\"one_liner\":\"Hot meals delivered to hostel students after 11 pm.\",\"customer\":\"hostel students\",\"problem\":\"late night hunger\",\"stage\":\"idea\",\"price_inr\":120.0,\"unit_cost_inr\":102.0,\"monthly_fixed_cost_inr\":18000.0},\"pillars\":{\"need\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"All our friends say it is a great idea.\",\"why\":\"The founder claims friends like it, but this is not proof of a market need.\",\"raise_it\":\"Provide data on how many students actually order late-night food currently.\"},\"money\":{\"score\":2.0,\"evidence\":\"claimed\",\"proof\":\"Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.\",\"why\":\"The unit economics are very thin, leaving little room for error or marketing.\",\"raise_it\":\"Show a path to a higher contribution margin.\"},\"feasibility\":{\"score\":3.0,\"evidence\":\"claimed\",\"proof\":\"We cook hot meals and bring them to hostel students after 11 pm.\",\"why\":\"The founder has a plan but hasn't shown any operational execution or logistics.\",\"raise_it\":\"Provide a plan for kitchen space and food safety.\"},\"scale\":{\"score\":null,\"evidence\":\"not_discussed\",\"proof\":\"\",\"why\":\"You have not talked about this yet.\",\"raise_it\":\"Explain how the business will reach other hostels or areas.\"}},\"said\":[\"098d8e0b9db35dc7813d\"],\"tasks\":[\"26d0e6af36907f3b3659\",\"636ce0dae3b42c9a11bc\"],\"ledger\":{\"revision\":1,\"baseline\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"preview\":null,\"scenario\":0,\"history\":[{\"revision\":1,\"kind\":\"accepted\",\"scenario\":null,\"changes\":[{\"field\":\"price\",\"from\":null,\"to\":12000,\"op\":\"set\",\"value\":\"120\"},{\"field\":\"ingredients\",\"from\":null,\"to\":6000,\"op\":\"set\",\"value\":\"60\"},{\"field\":\"delivery\",\"from\":null,\"to\":3500,\"op\":\"set\",\"value\":\"35\"},{\"field\":\"other\",\"from\":null,\"to\":700,\"op\":\"set\",\"value\":\"7\"},{\"field\":\"volume\",\"from\":null,\"to\":1400,\"op\":\"set\",\"value\":\"1400\"},{\"field\":\"fixed\",\"from\":null,\"to\":1800000,\"op\":\"set\",\"value\":\"18000\"}],\"before\":{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},\"values\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}}],\"undo\":[{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null}],\"pending\":null,\"ask\":null,\"offers\":[]}}",
+   "signature": "7b9459fbea1ce6b0914d5659e49db4bb32d47e0556ad020fa3074050e7c1e1d3"
   },
   "kind": "turn",
   "calculator": "You need 1,000 orders a month to pay your fixed costs.",
@@ -325,5 +325,770 @@
    "contradictions": []
   },
   "votes": []
+ },
+ {
+  "session_id": "885967d5-0de4-4264-9994-5b8119d4c9b5",
+  "model": "local",
+  "receipt": null,
+  "memory": {
+   "payload": "{\"pitch_id\":\"885967d5-0de4-4264-9994-5b8119d4c9b5\",\"project\":{\"name\":\"Midnight Tiffin\",\"one_liner\":\"Hot meals delivered to hostel students after 11 pm.\",\"customer\":\"hostel students\",\"problem\":\"late night hunger\",\"stage\":\"idea\",\"price_inr\":120.0,\"unit_cost_inr\":102.0,\"monthly_fixed_cost_inr\":18000.0,\"users\":210.0,\"paying_users\":92.0,\"monthly_revenue_inr\":168000.0},\"pillars\":{\"need\":{\"score\":4.0,\"evidence\":\"early_proof\",\"proof\":\"1,400 orders from 210 students\",\"why\":\"The founder has actual orders from a specific group, showing a baseline demand.\",\"raise_it\":\"Provide data on how many students actually order late-night food currently.\"},\"money\":{\"score\":4.0,\"evidence\":\"tested\",\"proof\":\"Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.\",\"why\":\"The founder has tracked receipts and verified the unit costs.\",\"raise_it\":\"Show a path to a higher contribution margin.\"},\"feasibility\":{\"score\":4.0,\"evidence\":\"early_proof\",\"proof\":\"We ran it for one month from one hostel kitchen\",\"why\":\"The founder has executed a pilot and gathered data on costs and volume.\",\"raise_it\":\"Provide a plan for kitchen space and food safety.\"},\"scale\":{\"score\":null,\"evidence\":\"not_discussed\",\"proof\":\"\",\"why\":\"You have not talked about this yet.\",\"raise_it\":\"Explain how the business will reach other hostels or areas.\"}},\"said\":[\"098d8e0b9db35dc7813d\",\"e5c667e779bb8c6db4e5\"],\"tasks\":[\"26d0e6af36907f3b3659\",\"636ce0dae3b42c9a11bc\",\"59ba888eb6d9b22dd74f\"],\"ledger\":{\"revision\":1,\"baseline\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"preview\":null,\"scenario\":0,\"history\":[{\"revision\":1,\"kind\":\"accepted\",\"scenario\":null,\"changes\":[{\"field\":\"price\",\"from\":null,\"to\":12000,\"op\":\"set\",\"value\":\"120\"},{\"field\":\"ingredients\",\"from\":null,\"to\":6000,\"op\":\"set\",\"value\":\"60\"},{\"field\":\"delivery\",\"from\":null,\"to\":3500,\"op\":\"set\",\"value\":\"35\"},{\"field\":\"other\",\"from\":null,\"to\":700,\"op\":\"set\",\"value\":\"7\"},{\"field\":\"volume\",\"from\":null,\"to\":1400,\"op\":\"set\",\"value\":\"1400\"},{\"field\":\"fixed\",\"from\":null,\"to\":1800000,\"op\":\"set\",\"value\":\"18000\"}],\"before\":{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},\"values\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}}],\"undo\":[{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null}],\"pending\":null,\"ask\":null,\"offers\":[]}}",
+   "signature": "347d2d7394db163845b8c6182fcd3fc46e1668b118d28d16fac7017d32fff06f"
+  },
+  "kind": "turn",
+  "calculator": "",
+  "ledger": {
+   "revision": 1,
+   "baseline": {
+    "values": {
+     "price": 12000,
+     "ingredients": 6000,
+     "delivery": 3500,
+     "other": 700,
+     "volume": 1400,
+     "fixed": 1800000
+    },
+    "result": {
+     "missing": [],
+     "contribution": 1800,
+     "margin": "15",
+     "margin_note": null,
+     "monthly": 2520000,
+     "break_even": 1000,
+     "break_even_note": null
+    }
+   },
+   "preview": null,
+   "last": {
+    "kind": "accepted",
+    "revision": 1,
+    "changes": [
+     {
+      "field": "price",
+      "from": null,
+      "to": 12000,
+      "op": "set",
+      "value": "120"
+     },
+     {
+      "field": "ingredients",
+      "from": null,
+      "to": 6000,
+      "op": "set",
+      "value": "60"
+     },
+     {
+      "field": "delivery",
+      "from": null,
+      "to": 3500,
+      "op": "set",
+      "value": "35"
+     },
+     {
+      "field": "other",
+      "from": null,
+      "to": 700,
+      "op": "set",
+      "value": "7"
+     },
+     {
+      "field": "volume",
+      "from": null,
+      "to": 1400,
+      "op": "set",
+      "value": "1400"
+     },
+     {
+      "field": "fixed",
+      "from": null,
+      "to": 1800000,
+      "op": "set",
+      "value": "18000"
+     }
+    ],
+    "before": {
+     "values": {
+      "price": null,
+      "ingredients": null,
+      "delivery": null,
+      "other": null,
+      "volume": null,
+      "fixed": null
+     },
+     "result": {
+      "missing": [
+       "price",
+       "ingredients",
+       "delivery",
+       "other"
+      ],
+      "contribution": null,
+      "margin": null,
+      "margin_note": null,
+      "monthly": null,
+      "break_even": null,
+      "break_even_note": "unknown"
+     }
+    },
+    "after": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    }
+   },
+   "history": [
+    {
+     "revision": 1,
+     "kind": "accepted",
+     "scenario": null,
+     "changes": [
+      {
+       "field": "price",
+       "from": null,
+       "to": 12000,
+       "op": "set",
+       "value": "120"
+      },
+      {
+       "field": "ingredients",
+       "from": null,
+       "to": 6000,
+       "op": "set",
+       "value": "60"
+      },
+      {
+       "field": "delivery",
+       "from": null,
+       "to": 3500,
+       "op": "set",
+       "value": "35"
+      },
+      {
+       "field": "other",
+       "from": null,
+       "to": 700,
+       "op": "set",
+       "value": "7"
+      },
+      {
+       "field": "volume",
+       "from": null,
+       "to": 1400,
+       "op": "set",
+       "value": "1400"
+      },
+      {
+       "field": "fixed",
+       "from": null,
+       "to": 1800000,
+       "op": "set",
+       "value": "18000"
+      }
+     ],
+     "contribution": 1800
+    }
+   ],
+   "can_undo": true,
+   "ask": null,
+   "offers": [],
+   "question": "",
+   "story": {
+    "first": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    },
+    "crises": [],
+    "final": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    }
+   }
+  },
+  "speaker_id": "d2c",
+  "reply": "You have a retention rate of less than 43 percent, which is a massive red flag for a food business. Only 92 out of 210 students coming back means your product or your service is failing to create a habit. In the D2C space, if the customer doesn't come back, your marketing money is wasted and your business will eventually die. You need to figure out if the problem is the taste, the portion size, or the delivery speed. You must identify why the majority of your users are dropping off after the first meal.",
+  "question": "Out of the 118 students who did not order a second time, what specific feedback did you collect from them regarding the food quality or delivery?",
+  "key_terms": [
+   "red flag",
+   "retention rate",
+   "D2C"
+  ],
+  "project": {
+   "name": "Midnight Tiffin",
+   "one_liner": "Hot meals delivered to hostel students after 11 pm.",
+   "customer": "hostel students",
+   "problem": "late night hunger",
+   "stage": "idea",
+   "price_inr": 120.0,
+   "unit_cost_inr": 102.0,
+   "monthly_fixed_cost_inr": 18000.0,
+   "users": 210.0,
+   "paying_users": 92.0,
+   "monthly_revenue_inr": 168000.0
+  },
+  "assessment": {
+   "score": 32,
+   "verdict": "Needs real validation",
+   "judged": 3,
+   "limit": "",
+   "pillars": {
+    "need": {
+     "score": 4.0,
+     "evidence": "early_proof",
+     "proof": "1,400 orders from 210 students",
+     "why": "The founder has actual orders from a specific group, showing a baseline demand.",
+     "raise_it": "Provide data on how many students actually order late-night food currently."
+    },
+    "money": {
+     "score": 4.0,
+     "evidence": "tested",
+     "proof": "Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.",
+     "why": "The founder has tracked receipts and verified the unit costs.",
+     "raise_it": "Show a path to a higher contribution margin."
+    },
+    "feasibility": {
+     "score": 4.0,
+     "evidence": "early_proof",
+     "proof": "We ran it for one month from one hostel kitchen",
+     "why": "The founder has executed a pilot and gathered data on costs and volume.",
+     "raise_it": "Provide a plan for kitchen space and food safety."
+    },
+    "scale": {
+     "score": null,
+     "evidence": "not_discussed",
+     "proof": "",
+     "why": "You have not talked about this yet.",
+     "raise_it": "Explain how the business will reach other hostels or areas."
+    }
+   },
+   "numbers": [
+    {
+     "label": "Contribution margin",
+     "value": "15%",
+     "working": "(₹120 − ₹102) ÷ ₹120",
+     "reading": "Thin. One discount, refund or delivery problem can wipe this out.",
+     "tone": "warn"
+    },
+    {
+     "label": "Break-even",
+     "value": "1,000 a month",
+     "working": "₹18,000 ÷ ₹18",
+     "reading": "You need 1,000 sales every month just to stop losing money. You told us you have 92 paying customers.",
+     "tone": "bad"
+    },
+    {
+     "label": "Users who pay",
+     "value": "43.8%",
+     "working": "92 ÷ 210",
+     "reading": "This is the number that shows real demand.",
+     "tone": "good"
+    }
+   ]
+  },
+  "plan": {
+   "question": "Out of the 118 students who did not order a second time, what specific feedback did you collect from them regarding the food quality or delivery?",
+   "answer_tips": [
+    "Categorize feedback into 'Food Quality', 'Price', 'Delivery Speed', and 'Portion Size'.",
+    "Provide specific numbers (e.g., '60% said the food was too oily').",
+    "Mention if any students suggested a specific change you could implement."
+   ],
+   "strongest_point": "The founder has actual sales data and has tracked every receipt for a month of operation.",
+   "red_flags": [
+    "Extremely low retention rate (under 43%) indicates a product-market fit issue.",
+    "Thin contribution margins leave no room for marketing or operational errors.",
+    "High delivery costs relative to the price point make scaling difficult."
+   ],
+   "next_steps": [
+    {
+     "task": "Identify why the majority of your users are dropping off after the first meal.",
+     "how": "Create a simple Google Form or WhatsApp survey. Reach out to the 118 students who didn't re-order and ask for specific feedback on taste, quantity, and delivery.",
+     "done_when": "118",
+     "effort": "500"
+    },
+    {
+     "task": "Calculate bulk ingredient costs",
+     "how": "Contact 3 local wholesalers and ask for price lists for your top 5 ingredients at quantities of 10kg+ or 50 units.",
+     "done_when": "3",
+     "effort": "1000"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Local street food vendors or nearby cafes",
+     "why": "They offer immediate availability and may have established trust."
+    }
+   ],
+   "contradictions": []
+  },
+  "votes": []
+ },
+ {
+  "session_id": "885967d5-0de4-4264-9994-5b8119d4c9b5",
+  "model": "local",
+  "receipt": null,
+  "memory": {
+   "payload": "{\"pitch_id\":\"885967d5-0de4-4264-9994-5b8119d4c9b5\",\"project\":{\"name\":\"Midnight Tiffin\",\"one_liner\":\"Hot meals delivered to hostel students after 11 pm.\",\"customer\":\"hostel students\",\"problem\":\"late night hunger\",\"stage\":\"idea\",\"price_inr\":130.0,\"unit_cost_inr\":114.0,\"monthly_fixed_cost_inr\":18000.0,\"users\":1400.0,\"paying_users\":92.0,\"monthly_revenue_inr\":182000.0},\"pillars\":{\"need\":{\"score\":4.0,\"evidence\":\"early_proof\",\"proof\":\"1,400 orders from 210 students\",\"why\":\"The founder has actual orders from a specific group, showing a baseline demand.\",\"raise_it\":\"Provide data on how many students actually order late-night food currently.\"},\"money\":{\"score\":4.0,\"evidence\":\"tested\",\"proof\":\"Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.\",\"why\":\"The founder has tracked receipts and verified the unit costs.\",\"raise_it\":\"Show a path to a higher contribution margin.\"},\"feasibility\":{\"score\":4.0,\"evidence\":\"early_proof\",\"proof\":\"We ran it for one month from one hostel kitchen\",\"why\":\"The founder has executed a pilot and gathered data on costs and volume.\",\"raise_it\":\"Provide a plan for kitchen space and food safety.\"},\"scale\":{\"score\":null,\"evidence\":\"not_discussed\",\"proof\":\"\",\"why\":\"You have not talked about this yet.\",\"raise_it\":\"Explain how the business will reach other hostels or areas.\"}},\"said\":[\"098d8e0b9db35dc7813d\",\"e5c667e779bb8c6db4e5\",\"1b9076c9dc02d83af0fb\"],\"tasks\":[\"26d0e6af36907f3b3659\",\"636ce0dae3b42c9a11bc\",\"59ba888eb6d9b22dd74f\"],\"ledger\":{\"revision\":4,\"baseline\":{\"price\":13000,\"ingredients\":7200,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"preview\":null,\"scenario\":1,\"history\":[{\"revision\":1,\"kind\":\"accepted\",\"scenario\":null,\"changes\":[{\"field\":\"price\",\"from\":null,\"to\":12000,\"op\":\"set\",\"value\":\"120\"},{\"field\":\"ingredients\",\"from\":null,\"to\":6000,\"op\":\"set\",\"value\":\"60\"},{\"field\":\"delivery\",\"from\":null,\"to\":3500,\"op\":\"set\",\"value\":\"35\"},{\"field\":\"other\",\"from\":null,\"to\":700,\"op\":\"set\",\"value\":\"7\"},{\"field\":\"volume\",\"from\":null,\"to\":1400,\"op\":\"set\",\"value\":\"1400\"},{\"field\":\"fixed\",\"from\":null,\"to\":1800000,\"op\":\"set\",\"value\":\"18000\"}],\"before\":{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},\"values\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}},{\"revision\":2,\"kind\":\"preview\",\"scenario\":1,\"changes\":[{\"field\":\"ingredients\",\"from\":6000,\"to\":7200,\"op\":\"set\",\"value\":\"72\"}],\"before\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"values\":{\"price\":12000,\"ingredients\":7200,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}},{\"revision\":3,\"kind\":\"preview\",\"scenario\":1,\"changes\":[{\"field\":\"price\",\"from\":12000,\"to\":13000,\"op\":\"set\",\"value\":\"130\"}],\"before\":{\"price\":12000,\"ingredients\":7200,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"values\":{\"price\":13000,\"ingredients\":7200,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}},{\"revision\":4,\"kind\":\"kept\",\"scenario\":1,\"changes\":[{\"field\":\"price\",\"from\":12000,\"to\":13000},{\"field\":\"ingredients\",\"from\":6000,\"to\":7200}],\"before\":{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000},\"values\":{\"price\":13000,\"ingredients\":7200,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}}],\"undo\":[{\"price\":null,\"ingredients\":null,\"delivery\":null,\"other\":null,\"volume\":null,\"fixed\":null},{\"price\":12000,\"ingredients\":6000,\"delivery\":3500,\"other\":700,\"volume\":1400,\"fixed\":1800000}],\"pending\":null,\"ask\":null,\"offers\":[]}}",
+   "signature": "45535bc41651afbc3594b8f50c6d44e0a85b326828b1d20e66136e5e7dd7d40f"
+  },
+  "kind": "turn",
+  "calculator": "",
+  "ledger": {
+   "revision": 4,
+   "baseline": {
+    "values": {
+     "price": 13000,
+     "ingredients": 7200,
+     "delivery": 3500,
+     "other": 700,
+     "volume": 1400,
+     "fixed": 1800000
+    },
+    "result": {
+     "missing": [],
+     "contribution": 1600,
+     "margin": "12.31",
+     "margin_note": null,
+     "monthly": 2240000,
+     "break_even": 1125,
+     "break_even_note": null
+    }
+   },
+   "preview": null,
+   "last": {
+    "kind": "kept",
+    "revision": 4,
+    "changes": [
+     {
+      "field": "price",
+      "from": 12000,
+      "to": 13000
+     },
+     {
+      "field": "ingredients",
+      "from": 6000,
+      "to": 7200
+     }
+    ],
+    "before": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    },
+    "after": {
+     "values": {
+      "price": 13000,
+      "ingredients": 7200,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1600,
+      "margin": "12.31",
+      "margin_note": null,
+      "monthly": 2240000,
+      "break_even": 1125,
+      "break_even_note": null
+     }
+    }
+   },
+   "history": [
+    {
+     "revision": 1,
+     "kind": "accepted",
+     "scenario": null,
+     "changes": [
+      {
+       "field": "price",
+       "from": null,
+       "to": 12000,
+       "op": "set",
+       "value": "120"
+      },
+      {
+       "field": "ingredients",
+       "from": null,
+       "to": 6000,
+       "op": "set",
+       "value": "60"
+      },
+      {
+       "field": "delivery",
+       "from": null,
+       "to": 3500,
+       "op": "set",
+       "value": "35"
+      },
+      {
+       "field": "other",
+       "from": null,
+       "to": 700,
+       "op": "set",
+       "value": "7"
+      },
+      {
+       "field": "volume",
+       "from": null,
+       "to": 1400,
+       "op": "set",
+       "value": "1400"
+      },
+      {
+       "field": "fixed",
+       "from": null,
+       "to": 1800000,
+       "op": "set",
+       "value": "18000"
+      }
+     ],
+     "contribution": 1800
+    },
+    {
+     "revision": 2,
+     "kind": "preview",
+     "scenario": 1,
+     "changes": [
+      {
+       "field": "ingredients",
+       "from": 6000,
+       "to": 7200,
+       "op": "set",
+       "value": "72"
+      }
+     ],
+     "contribution": 600
+    },
+    {
+     "revision": 3,
+     "kind": "preview",
+     "scenario": 1,
+     "changes": [
+      {
+       "field": "price",
+       "from": 12000,
+       "to": 13000,
+       "op": "set",
+       "value": "130"
+      }
+     ],
+     "contribution": 1600
+    },
+    {
+     "revision": 4,
+     "kind": "kept",
+     "scenario": 1,
+     "changes": [
+      {
+       "field": "price",
+       "from": 12000,
+       "to": 13000
+      },
+      {
+       "field": "ingredients",
+       "from": 6000,
+       "to": 7200
+      }
+     ],
+     "contribution": 1600
+    }
+   ],
+   "can_undo": true,
+   "ask": null,
+   "offers": [],
+   "question": "",
+   "story": {
+    "first": {
+     "values": {
+      "price": 12000,
+      "ingredients": 6000,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1800,
+      "margin": "15",
+      "margin_note": null,
+      "monthly": 2520000,
+      "break_even": 1000,
+      "break_even_note": null
+     }
+    },
+    "crises": [
+     {
+      "shock": [
+       {
+        "field": "ingredients",
+        "from": 6000,
+        "to": 7200,
+        "op": "set",
+        "value": "72"
+       }
+      ],
+      "shock_result": {
+       "missing": [],
+       "contribution": 600,
+       "margin": "5",
+       "margin_note": null,
+       "monthly": 840000,
+       "break_even": 3000,
+       "break_even_note": null
+      },
+      "response": [
+       {
+        "field": "price",
+        "from": 12000,
+        "to": 13000,
+        "op": "set",
+        "value": "130"
+       }
+      ],
+      "response_result": {
+       "missing": [],
+       "contribution": 1600,
+       "margin": "12.31",
+       "margin_note": null,
+       "monthly": 2240000,
+       "break_even": 1125,
+       "break_even_note": null
+      },
+      "ending": "kept"
+     }
+    ],
+    "final": {
+     "values": {
+      "price": 13000,
+      "ingredients": 7200,
+      "delivery": 3500,
+      "other": 700,
+      "volume": 1400,
+      "fixed": 1800000
+     },
+     "result": {
+      "missing": [],
+      "contribution": 1600,
+      "margin": "12.31",
+      "margin_note": null,
+      "monthly": 2240000,
+      "break_even": 1125,
+      "break_even_note": null
+     }
+    }
+   }
+  },
+  "speaker_id": "d2c",
+  "reply": "Your current unit economics are a disaster because your contribution margin is barely 12% after your price hike. You are working way too hard for a pittance. In the D2C world, if your margins are this thin, one small hiccup in logistics or a slight increase in ingredient costs will wipe out your profit entirely. You are currently running a high-effort, low-reward operation that lacks a safety buffer. To make this a real business, you must find a way to increase your price or drastically optimize your supply chain. You need to move from just 'surviving' to actually making a profit on every single plate served.",
+  "question": "",
+  "key_terms": [
+   "unit economics",
+   "contribution margin",
+   "supply chain",
+   "margins"
+  ],
+  "project": {
+   "name": "Midnight Tiffin",
+   "one_liner": "Hot meals delivered to hostel students after 11 pm.",
+   "customer": "hostel students",
+   "problem": "late night hunger",
+   "stage": "idea",
+   "price_inr": 130.0,
+   "unit_cost_inr": 114.0,
+   "monthly_fixed_cost_inr": 18000.0,
+   "users": 1400.0,
+   "paying_users": 92.0,
+   "monthly_revenue_inr": 182000.0
+  },
+  "assessment": {
+   "score": 32,
+   "verdict": "Needs real validation",
+   "judged": 3,
+   "limit": "",
+   "pillars": {
+    "need": {
+     "score": 4.0,
+     "evidence": "early_proof",
+     "proof": "1,400 orders from 210 students",
+     "why": "The founder has actual orders from a specific group, showing a baseline demand.",
+     "raise_it": "Provide data on how many students actually order late-night food currently."
+    },
+    "money": {
+     "score": 4.0,
+     "evidence": "tested",
+     "proof": "Ingredients cost ₹60, delivery costs ₹35 and other costs are ₹7.",
+     "why": "The founder has tracked receipts and verified the unit costs.",
+     "raise_it": "Show a path to a higher contribution margin."
+    },
+    "feasibility": {
+     "score": 4.0,
+     "evidence": "early_proof",
+     "proof": "We ran it for one month from one hostel kitchen",
+     "why": "The founder has executed a pilot and gathered data on costs and volume.",
+     "raise_it": "Provide a plan for kitchen space and food safety."
+    },
+    "scale": {
+     "score": null,
+     "evidence": "not_discussed",
+     "proof": "",
+     "why": "You have not talked about this yet.",
+     "raise_it": "Explain how the business will reach other hostels or areas."
+    }
+   },
+   "numbers": [
+    {
+     "label": "Contribution margin",
+     "value": "12%",
+     "working": "(₹130 − ₹114) ÷ ₹130",
+     "reading": "Thin. One discount, refund or delivery problem can wipe this out.",
+     "tone": "warn"
+    },
+    {
+     "label": "Break-even",
+     "value": "1,125 a month",
+     "working": "₹18,000 ÷ ₹16",
+     "reading": "You need 1,125 sales every month just to stop losing money. You told us you have 92 paying customers.",
+     "tone": "bad"
+    },
+    {
+     "label": "Users who pay",
+     "value": "6.6%",
+     "working": "92 ÷ 1,400",
+     "reading": "This is the number that shows real demand.",
+     "tone": "good"
+    }
+   ]
+  },
+  "plan": {
+   "question": "",
+   "answer_tips": [
+    "Provide specific qualitative feedback (e.g., 'too spicy', 'late delivery', 'not enough quantity').",
+    "Quantify the churn: how many were lost due to price vs. food quality?",
+    "Mention if any of the 118 non-repeaters were lost to competitors."
+   ],
+   "strongest_point": "The founder has tracked actual receipts and verified the unit costs for a month-long pilot.",
+   "red_flags": [
+    "Extremely low contribution margin (12.31%) leaves no room for error.",
+    "Low repeat purchase rate (43.8%) suggests a product-market fit issue.",
+    "High operational effort for low profit per order."
+   ],
+   "next_steps": [
+    {
+     "task": "Identify why the majority of your users are dropping off after the first meal.",
+     "how": "Call or message 20 of the students who ordered once and didn't return. Ask specifically about taste, quantity, and delivery speed.",
+     "done_when": "Collect at least 15 specific feedback points.",
+     "effort": "2000 rupees for incentives"
+    },
+    {
+     "task": "Calculate bulk ingredient costs",
+     "how": "Contact 3 local wholesalers and ask for price lists for 5kg+ quantities of your top 5 ingredients.",
+     "done_when": "Compare bulk prices vs. current retail prices.",
+     "effort": "1000 rupees for transport/samples"
+    }
+   ],
+   "alternatives": [
+    {
+     "name": "Local street food vendors or nearby cafes",
+     "why": "They offer immediate availability and variety that a scheduled tiffin might lack."
+    }
+   ],
+   "contradictions": []
+  },
+  "votes": [
+   {
+    "dragon_id": "roaster",
+    "decision": "out",
+    "reason": "The margins are too thin to sustain a business. You're working for pennies.",
+    "condition": "Must show a path to a 30%+ contribution margin."
+   },
+   {
+    "dragon_id": "marketing",
+    "decision": "in_if",
+    "reason": "There is a clear late-night hunger problem, but the retention is worrying.",
+    "condition": "Must prove that the 92 returning customers are a loyal cohort."
+   },
+   {
+    "dragon_id": "tech",
+    "decision": "in_if",
+    "reason": "The logistics of hot food delivery need a scalable tech solution to optimize routes.",
+    "condition": "Must show a plan for automated order/delivery management."
+   },
+   {
+    "dragon_id": "operator",
+    "decision": "out",
+    "reason": "Running a kitchen from a hostel is a regulatory and operational nightmare.",
+    "condition": "Must provide a clear plan for food safety and commercial kitchen space."
+   },
+   {
+    "dragon_id": "strategist",
+    "decision": "out",
+    "reason": "The current unit economics don't allow for expansion or marketing spend.",
+    "condition": "Must show a scalable model with healthy margins."
+   },
+   {
+    "dragon_id": "d2c",
+    "decision": "in_if",
+    "reason": "You have real data, but the repeat rate is a red flag for a D2C brand.",
+    "condition": "Must identify and fix the reason for the 56% churn rate."
+   }
+  ]
  }
 ]
