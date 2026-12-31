@@ -233,6 +233,9 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
     project = {**merge_project(previous_project, raw.get("project")), **(verified or {})}
     pillars = judge_pillars(previous_pillars, raw.get("pillars"), founder_text)
     summary = overall(pillars, project)
+    votes = _votes(raw.get("votes"), summary["score"], dragon_ids) if final else []
+    if final and len(votes) < len(dragon_ids):
+        raise ValueError("AI verdict left out some of the votes")
     question = "" if final else _text(raw.get("question"), 400)
 
     shown = f"{reply}\n{question}"
@@ -273,7 +276,7 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
             "alternatives": alternatives[:3],
             "contradictions": contradictions[:3],
         },
-        "votes": _votes(raw.get("votes"), summary["score"], dragon_ids) if final else [],
+        "votes": votes,
     }
 
 

@@ -15,9 +15,9 @@ import server
 from limits import Limiter, visitor_network
 from signing import Signer
 from test_classes import api, make, verdict  # noqa: F401  (api is a fixture)
-from test_engine import PITCH, ai_answer
+from test_engine import PITCH, ai_verdict
 
-SILENT = {"speaker_id": "tech", "reply": "Nothing here is proven yet, and nobody has paid you.", "question": "Who pays?", "pillars": {}}
+SILENT = {"speaker_id": "tech", "reply": "Nothing here is proven yet, and nobody has paid you.", "question": "Who pays?", "pillars": {}, "votes": ai_verdict()["votes"]}
 TOP = {k: {"score": 10, "evidence": "proven", "proof": "x", "why": "x"} for k in ("need", "money", "feasibility", "scale")}
 
 
@@ -113,7 +113,7 @@ def test_private_answers_are_never_cached_and_strange_text_is_safe(api):
 def test_a_whole_class_is_answered_together(api, monkeypatch):
     def slow(*_):
         time.sleep(0.5)
-        return json.dumps(ai_answer())
+        return json.dumps(ai_verdict())
     monkeypatch.setattr(server, "_ask_gemini", slow)
 
     async def rush():

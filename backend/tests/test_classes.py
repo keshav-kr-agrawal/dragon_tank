@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import server
 from classes import Classes, MemoryStore
 from limits import Limiter
-from test_engine import PITCH, ai_answer
+from test_engine import PITCH, ai_verdict
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def api(monkeypatch):
     monkeypatch.setattr(server, "openai_client", None)
     monkeypatch.setattr(server, "supabase_client", None)
     monkeypatch.setattr(server, "gemini_client", object())
-    monkeypatch.setattr(server, "_ask_gemini", lambda *a: json.dumps(ai_answer()))
+    monkeypatch.setattr(server, "_ask_gemini", lambda *a: json.dumps(ai_verdict()))
     monkeypatch.setattr(server, "classes", Classes(MemoryStore(), server.signer, team_limit=2))
     return TestClient(server.app)
 

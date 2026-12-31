@@ -35,6 +35,11 @@ def ai_answer(**changes):
     }
 
 
+def ai_verdict(**changes):
+    votes = [{"dragon_id": d, "decision": "in_if", "reason": "r", "condition": "c"} for d in IDS]
+    return ai_answer(**{"votes": votes, **changes})
+
+
 def turn(raw, final=False, target=None):
     return build_turn(raw, {}, {}, PITCH, IDS, target, final)
 
@@ -99,6 +104,19 @@ def test_weak_project_gets_no_unconditional_yes():
     votes = [{"dragon_id": d, "decision": "in", "reason": "r", "condition": "c"} for d in IDS] + [{"dragon_id": "x"}, 3]
     result = turn(ai_answer(votes=votes), final=True)["votes"]
     assert [v["decision"] for v in result] == ["in_if"] * 6
+
+
+@pytest.mark.parametrize("votes", [None, [], [{"dragon_id": d, "decision": "out"} for d in IDS[:5]]])
+def test_a_verdict_without_all_six_votes_is_not_accepted(votes):
+    with pytest.raises(ValueError):
+        turn(ai_answer(votes=votes), final=True)
+    assert turn(ai_answer(votes=votes))["votes"] == []  # an ordinary turn needs none
+
+
+def test_the_next_model_is_asked_when_votes_are_missing(api, monkeypatch):
+    calls = use_ai(monkeypatch, json.dumps(ai_answer()), json.dumps(ai_verdict()))
+    body = api.post("/api/pitch", json={"text": PITCH, "final": True}).json()
+    assert len(body["votes"]) == 6 and len(calls) == 2
 
 
 @pytest.mark.parametrize("raw", [None, [], {}, {"reply": "short"}])
