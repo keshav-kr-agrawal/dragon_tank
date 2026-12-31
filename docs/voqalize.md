@@ -225,20 +225,44 @@ node tests\voice\browser.js desktop; node tests\voice\browser.js phone; node tes
 
 ## 90-second demo
 
-Practise it once with the clock. Use headphones, so Mira does not hear herself.
+Practise it twice with the clock. Say each sentence as written: the numbers on the right are checked by tests.
 
 | Time | Do or say | On the screen |
 |---|---|---|
-| 0:00 | "Every college project gets told it is a great idea. Dragon Tank does the opposite." Press **Start the call** | Mira greets you |
-| 0:12 | "We sell lunch for 100 rupees. Ingredients cost 65, delivery costs 40, and there are no other costs. We sell 10,000 lunches a month." | −₹5 is ringed, −₹50,000 a month |
-| 0:28 | Interrupt Mira: "Change delivery to 25 rupees." | Mira stops at once. ₹10 for each order |
-| 0:40 | "What if ingredients go up 20 percent?" | The what-if opens beside the saved plan: −₹3 |
-| 0:52 | "Raise the price to 110 in that scenario." | ₹7, a margin of 6.36% |
-| 1:02 | "Discard this scenario." | The saved plan is back |
-| 1:08 | "I want 20 lakh rupees for 10 percent." | Mira's practice offer, marked as fictional |
-| 1:20 | "Show me the report." Then to the audience: "The AI writes the words. The numbers and the score are checked by code." | Score, proof for each area, how the plan changed |
+| 0:00 | "Our lunch business sells 10,000 meals a month. So why are we still losing money?" Press **Start the call** | Mira greets you |
+| 0:11 | "We sell lunch for 100 rupees. Ingredients cost 65, delivery costs 40, and there are no other costs. We sell 10,000 lunches a month." | −₹5 is ringed, −₹50,000 a month |
+| 0:29 | Cut Mira off in the middle of her question: "Change delivery to 25 rupees." | Mira stops at once. ₹10 for each order |
+| 0:42 | "What if ingredients go up 20 percent?" | The what-if opens beside the saved plan: −₹3 |
+| 0:57 | "Raise the price to 110 in that scenario." | ₹7, a margin of 6.36% |
+| 1:13 | "Show me the report." | Score, biggest risk, the next test to run |
+| 1:24 | "Voqalize hears, speaks, and moves the screen. Dragon Tank checks every number." | Your site address |
 
 If the call fails on stage, press **Keep typing** and type the same sentences. The numbers behave the same.
+
+### More stories, if a judge wants another business
+
+| Story | Say | Then say | What it shows |
+|---|---|---|---|
+| **The discount trap** | "We print college t-shirts and sell them at 399. The blank shirt costs 180, printing is 70, delivery is 50 and packaging is 10. We sell 300 a month." → ₹89 | "What if the price drops 20 percent?" → **₹9.20** | A 20% student discount takes away 90% of what a shirt leaves |
+| **Small margin, big volume** | "We pick up laundry from hostels. We charge 80 rupees a bag, washing costs 45, delivery 20 and packaging 5. 1500 bags a month." → ₹10 | "Our fixed costs are 12,000 rupees a month." → **1,200 orders** to break even. "What if delivery drops to 12 rupees?" → ₹18 | Where the business starts to live |
+| **Hinglish** | "Hum tiffin 120 rupaye mein bechte hain. Khana 70 ka padta hai, delivery 30, packing 10. Mahine mein 2000 tiffin." → ₹10 | "Delivery 20 kar do." → ₹20. "Agar price 100 ho jaye to?" → **₹0** | Speaks the way students speak |
+
+The lunch story needs no AI for its numbers. In the first sentence of these three, Gemini places the costs that are not called ingredients or delivery, and the calculator accepts only amounts that were really said. So they need a working Gemini key.
+
+### Record it on a Mac
+
+The Mac's own recorder does not record Mira's voice. [OBS Studio](https://obsproject.com) (free) does, on macOS 13 or later.
+
+1. In OBS add **macOS Screen Capture** for the Chrome window, and **Audio Input Capture** for your microphone. Set the video to 1920 × 1080 and 30 frames.
+2. Wear headphones, so Mira does not hear herself. Close other tabs and turn on Do Not Disturb.
+3. Record ten seconds, play them back, and check that you hear both voices.
+4. Wait for Mira to finish, except where you interrupt her on purpose. Record two or three whole takes and keep the best.
+
+Show a real call in the film you submit. A rehearsal with practice voices must stay labelled as one.
+
+### Mira's voice
+
+`VOQALIZE_VOICE` changes it. The default `aurivox-1/ananya` speaks Indian English and Hindi. Kavya, Meera, Priya and Riya do too, for example `VOQALIZE_VOICE=aurivox-1/kavya`.
 
 ## What was there before, and what is new
 

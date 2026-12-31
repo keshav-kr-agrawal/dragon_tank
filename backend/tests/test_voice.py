@@ -103,6 +103,7 @@ def test_connect_sends_only_what_it_must_and_passes_the_answer_on(world):
     assert "httponly" in cookie and "samesite=lax" in cookie
     sent, = world.sent
     assert sent["json"]["config"]["record"] is False and sent["json"]["agent_id"] == "agent-1"
+    assert sent["json"]["config"]["stt"]["patience"] == 5
     assert sent["json"]["config"]["stt"]["languages"][0] == "hi" and sent["json"]["config"]["tts"]["language"] == "hi"
     assert set(sent["json"]["init"]) == {"binding", "pitch_id"}
     assert "sk_very_secret" not in answer.text and "between-us" not in answer.text
@@ -313,6 +314,23 @@ def test_the_ai_can_place_amounts_but_only_ones_that_were_said(world):
     world.work(browser, "hear", call, turn_id="2", text="The cycle boy now wants 12 or so")
     world.work(browser, "think", call, turn_id="2")
     assert room(browser)["ledger"]["baseline"]["values"]["delivery"] == 2000
+
+
+SHIRTS = "We print college t-shirts and sell them at 399. The blank shirt costs 180, printing is 70, delivery is 50 and packaging is 10. We sell 300 a month."
+
+
+@pytest.mark.parametrize("text, edits, line", [
+    (SHIRTS, {"price": 399, "ingredients": 250, "delivery": 50, "other": 10, "volume": 300}, "Each order leaves 89 rupees"),
+    ("We pick up laundry from hostels. We charge 80 rupees a bag, washing costs 45, delivery 20 and packaging 5.",
+     {"price": 80, "ingredients": 45, "delivery": 20, "other": 5}, "Each order leaves 10 rupees"),
+    ("Hum tiffin 120 rupaye mein bechte hain. Khana 70 ka padta hai, delivery 30, packing 10.", {"price": 120, "ingredients": 70, "delivery": 30, "other": 10}, "Each order leaves 10 rupees"),
+])
+def test_other_businesses_get_one_clear_answer(world, text, edits, line):
+    browser, call = world.start()
+    world.answer = ai_answer(number_edits=[{"field": f, "value": v} for f, v in edits.items()], project={})
+    first = [world.work(browser, "hear", call, turn_id="1", text=text).json()["line"]]
+    then = world.work(browser, "think", call, turn_id="1").json()["say"]
+    assert "still need" not in " ".join([*first, *then]) and then[0].startswith(line)
 
 
 def test_negotiation(world):

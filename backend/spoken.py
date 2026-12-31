@@ -478,6 +478,8 @@ def _control(text: str, ledger: Dict[str, Any]) -> Optional[Reading]:
             return Reading("control", action="offer_yes")
     if is_(rf"^(?:discard|drop|cancel|forget|close|remove|throw away|end) {SCENARIO}$|^(?:discard|cancel) (?:it|this|that)$|^discard$|^go back to my (?:saved |real |original |actual )?plan$|(?:सिनेरियो|प्रीव्यू|इसे) (?:हटाओ|हटा दो|रद्द करो|बंद करो)|scenario (?:hatao|hata do)"):
         return Reading("control", action="discard")
+    if ledger["preview"] and is_(r"^(?:(?:leave|forget|close|drop|remove) (?:it|this|that)|never mind|rehne do|chhodo|रहने दो|छोड़ो)$"):
+        return Reading("control", action="discard")
     if is_(rf"^undo(?: (?:that|this|it|the last change|last change|last one))?$|^go back(?: one step)?$|^take that back$|^reverse (?:that|it)$|^(?:wapas karo|अनडू|अंडू|वापस करो|पिछला बदलाव हटाओ)$"):
         return Reading("control", action="undo")
     if is_(rf"^(?:accept|keep|save|lock|use|go with|apply) {SCENARIO}(?: as my (?:new )?(?:plan|baseline))?$|^(?:accept|keep|save) (?:it|this|that)(?: as my (?:new )?(?:plan|baseline))?$|^(?:accept|save)$|(?:इसे|यह) (?:सेव करो|रख लो|मंजूर)|^(?:ise )?(?:save karo|rakh lo)$"):

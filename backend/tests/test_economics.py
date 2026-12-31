@@ -305,3 +305,10 @@ def test_what_is_said_out_loud():
     assert "no break-even" in say_break_even({**values, "fixed": 100})
     assert say_changes([{"field": "delivery", "from": 4000, "to": 2500}]) == "Delivery is now 25 rupees."
     assert (plain(1250000), plain(1234567), money(-50), money(360)) == ("12.5 lakh", "12,34,567", "minus 0.5 rupees", "3.6 rupees")
+
+
+@pytest.mark.parametrize("words", ["okay leave it", "never mind", "forget that", "chhodo", "रहने दो"])
+def test_a_what_if_can_be_dropped_in_plain_words(words):
+    ledger = talk(LUNCH, "Change delivery to 25 rupees", "What if ingredients go up 20 percent?")
+    assert ledger["preview"] and hear(ledger, words)["preview"] is None
+    assert read(words, talk(LUNCH)).kind != "control"  # without a what-if there is nothing to drop

@@ -34,6 +34,7 @@ logger = logging.getLogger("dragon-tank-engine")
 
 SESSIONS_CONNECT = "https://signal.voqalize.com/api/v1/sessions.connect"
 VOICE = os.getenv("VOQALIZE_VOICE", "aurivox-1/ananya")
+PATIENCE = 5  # 0 to 10. Voqalize's own is 3. A founder who lists costs stops to think between them.
 CALL_MINUTES = int(os.getenv("VOICE_CALL_MINUTES", "10"))
 CALLS_PER_DAY = int(os.getenv("VOICE_CALLS_PER_DAY", "200"))  # everyone together: this caps the Voqalize bill
 CALLS_PER_VISITOR = 12  # in a day
@@ -176,7 +177,8 @@ def voice_routes(site: ModuleType, rooms: Any, secret: Callable[[str], str]) -> 
             "init": {"binding": binding, "pitch_id": req.session_id},
             "config": {
                 "tts": {"voice": VOICE, "language": "hi" if language == "hi" else "en-IN"},
-                "stt": {"model": "audira-multi", "languages": ["hi", "en"] if language == "hi" else ["en", "hi"]},
+                "stt": {"model": "audira-multi", "languages": ["hi", "en"] if language == "hi" else ["en", "hi"],
+                        "patience": PATIENCE},
                 "idle": {"timeout_ms": 25_000},
                 "record": False,
             },

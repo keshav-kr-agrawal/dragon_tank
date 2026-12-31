@@ -192,6 +192,9 @@ def hear(pitch: Dict[str, Any], text: str, hindi: bool = False) -> Heard:
             heard.ledger = {**heard.ledger, "pending": said.question}
             # A short unclear sentence only needs the answer to our question. A whole pitch deserves a judgement too.
             heard.ask_ai = len(text.split()) > 20
+        elif heard.unsure and calculate(current(heard.ledger))["contribution"] is None:
+            # The AI may still read the missing amounts, so do not ask for them yet. build_answer does if it could not.
+            heard.line = ""
         return heard
     except LedgerError as problem:
         return Heard(ledger, line=problem.hindi if hindi else str(problem), ask_ai=False)
@@ -206,7 +209,7 @@ Also include these keys:
   "what_if": false,
   "contradictions": [{"first": "the founder's exact earlier words", "later": "the founder's exact later words", "why": "why both cannot be true"}],
   "counter_offer": null
-number_edits: only amounts for this founder's own business in the LATEST message that the calculator did not already use. Rupees for one order; volume is orders a month; fixed is the cost of one month. Never estimate, and never use another company's price. Leave it empty if you are not sure. what_if is true if the founder is only imagining it.
+number_edits: only amounts for this founder's own business in the LATEST message that the calculator did not already use. Rupees for one order; volume is orders a month; fixed is the cost of one month. ingredients is everything it takes to make or serve one order (food, a blank shirt, printing, washing, servers), delivery is bringing it (courier, pickup), other is the rest (packaging, payment fee). Use each field once and add up amounts that belong together. Never estimate, and never use another company's price. Leave it empty if you are not sure. what_if is true if the founder is only imagining it.
 contradictions: only when two statements by the founder really conflict. Changing a plan is not a contradiction."""
 
 OFFER_REQUEST = """
@@ -322,6 +325,8 @@ def build_answer(raw: Any, pitch: Dict[str, Any], heard: Heard, latest: str, fou
                 ledger = after
         except LedgerError:
             pass
+        if not lines and not heard.question and heard.fields and calculate(current(ledger))["contribution"] is None:
+            lines = [say_plan(ledger, hindi)]
 
     turn = build_turn(raw, pitch["project"], pitch["pillars"], founder_text, dragon_ids, target, final, project_numbers(ledger))
     ledger = _adopt(ledger, turn["project"], founder_text)
