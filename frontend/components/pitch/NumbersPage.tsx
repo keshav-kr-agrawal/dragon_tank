@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Pencil } from 'lucide-react'
-import { count, FIELDS, LABEL, rupees, showBreakEven, showChange, showMargin, showValue, toneOf } from './numbers'
-import type { Field, Ledger, NumbersAction, Offer, Results } from './types'
+import { count, FIELDS, fromTotalCost, LABEL, rupees, showBreakEven, showChange, showMargin, showValue, toneOf } from './numbers'
+import type { Field, Ledger, NumbersAction, Offer, Project, Results } from './types'
 
 export interface NumbersProps {
   ledger?: Ledger
+  /** What the student told the Dragons */
+  project: Project
   busy: boolean
   error: string
   onChange: (change: NumbersAction) => void
@@ -15,13 +17,14 @@ const EMPTY: Results = {
 }
 
 /** The calculator beside the conversation. Speaking, typing and these buttons all change the same numbers. */
-export default function NumbersPage({ ledger, busy, error, onChange }: NumbersProps) {
+export default function NumbersPage({ ledger, project, busy, error, onChange }: NumbersProps) {
   const [editing, setEditing] = useState<Field | null>(null)
   useEffect(() => setEditing(null), [ledger?.revision])
 
   const shown = ledger?.preview ?? ledger?.baseline
   const saved = ledger?.preview ? ledger.baseline : null
   const result = shown?.result ?? EMPTY
+  const total = result.contribution === null && !ledger?.preview ? fromTotalCost(project) : null
   const missing = result.missing.map((f) => LABEL[f].toLowerCase())
 
   return (
@@ -51,6 +54,12 @@ export default function NumbersPage({ ledger, busy, error, onChange }: NumbersPr
         <Total thing="Monthly" label="From all orders, a month" value={rupees(result.monthly)} tone={toneOf(result.monthly)} was={saved && rupees(saved.result.monthly)} note="Before fixed costs" />
         <Total thing="Break-even" label="Break even" value={showBreakEven(result)} tone={result.break_even_note === 'never' ? 'text-[#A3211A]' : 'text-ink'} was={saved && showBreakEven(saved.result)} note={result.break_even_note === 'no_fixed' ? 'Add your fixed costs to see this' : result.break_even_note === 'never' ? 'Each order loses money, so more orders do not help' : 'Orders a month to cover fixed costs'} />
       </dl>
+      {total && (
+        <p className="rounded-xl bg-surface px-4 py-3">
+          From your pitch: one sale costs {rupees(total.cost)} in total, so {rupees(total.left)} of {rupees(total.price)} is left ({total.margin}).
+          Split that cost below to see your month and try what-ifs.
+        </p>
+      )}
       {shown && missing.length > 0 && missing.length < 4 && <p className="text-muted">Still needed: {missing.join(', ')}.</p>}
       {error && <p role="alert" className="rounded-xl bg-[#FBE0DE] px-4 py-3 text-[#5F120C]">{error}</p>}
 
@@ -210,15 +219,23 @@ function EditNumber({
 }
 
 /** The same numbers in one line, for phones, where the notebook is closed most of the time */
-export function NumbersStrip({ ledger, onOpen }: { ledger: Ledger; onOpen: () => void }) {
+export function NumbersStrip({ ledger, project, inCall, onOpen }: {
+  ledger: Ledger
+  project: Project
+  /** Mira points at every number, also at the ones that are still missing */
+  inCall: boolean
+  onOpen: () => void
+}) {
   const shown = ledger.preview ?? ledger.baseline
-  const items: [string, string, string][] = [
-    ['Contribution', rupees(shown.result.contribution), toneOf(shown.result.contribution)],
-    ['Margin', showMargin(shown.result), toneOf(shown.result.contribution)],
+  const total = shown.result.contribution === null && !ledger.preview ? fromTotalCost(project) : null
+  const left = total ? total.left : shown.result.contribution
+  const items = ([
+    ['Contribution', rupees(left), toneOf(left)],
+    ['Margin', total ? total.margin : showMargin(shown.result), toneOf(left)],
     ['Monthly', rupees(shown.result.monthly), toneOf(shown.result.monthly)],
     ['Break-even', showBreakEven(shown.result), 'text-ink'],
-    ...FIELDS.map((f): [string, string, string] => [f.label, showValue(f.id, shown.values[f.id]), 'text-ink'])
-  ]
+    ...FIELDS.map((f) => [f.label, showValue(f.id, shown.values[f.id]), 'text-ink'])
+  ] as [string, string, string][]).filter(([, value]) => inCall || value !== '–')
   return (
     <button onClick={onOpen} aria-label="Open your numbers" className={`flex shrink-0 gap-5 overflow-x-auto border-b px-4 py-2 text-left [scrollbar-width:none] lg:hidden ${ledger.preview ? 'border-[#B77900] bg-[#FFF8E6]' : 'border-line'}`}>
       {ledger.preview && <span data-stage-thing="What-if" className="shrink-0 self-center rounded-md border border-dashed border-[#B77900] px-2 py-1 text-xs font-bold">What-if</span>}

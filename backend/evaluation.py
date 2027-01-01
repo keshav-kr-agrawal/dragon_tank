@@ -201,17 +201,30 @@ def overall(pillars: Dict[str, Any], project: Dict[str, Any]) -> Dict[str, Any]:
     return {"score": score, "verdict": verdict, "judged": judged, "limit": limit}
 
 
+# The prompt forbids insults. This is for the day a model forgets. Only words that are never fair to a student:
+# "garbage" or "lazy" can describe a project or its customers.
+_INSULT = re.compile(r"\b(?:delusional|stupid\w*|idiot\w*|moron\w*|pathetic\w*|laughable|ridiculous\w*|clueless|embarrassing\w*)\b", re.I)
+
+
+def without_insults(text: str) -> str:
+    """Leaves out the sentences that insult. The criticism around them stays."""
+    if not _INSULT.search(text):
+        return text
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", text) if not _INSULT.search(s))
+
+
 def _votes(raw: Any, score: int, dragon_ids: List[str]) -> List[Dict[str, str]]:
     votes: Dict[str, Dict[str, str]] = {}
     for item in map(_dict, _list(raw)):
         dragon, decision = item.get("dragon_id"), str(item.get("decision", "")).lower()
-        if dragon not in dragon_ids or decision not in DECISIONS or not _text(item.get("reason")):
+        reason = without_insults(_text(item.get("reason"), 400))
+        if dragon not in dragon_ids or decision not in DECISIONS or not reason:
             continue
         if decision == "in" and score < 50:
             decision = "in_if"
         votes[dragon] = {
             "dragon_id": dragon, "decision": decision,
-            "reason": _text(item["reason"], 400), "condition": _text(item.get("condition"), 300),
+            "reason": reason, "condition": _text(item.get("condition"), 300),
         }
     return [votes[d] for d in dragon_ids if d in votes]
 
@@ -223,7 +236,7 @@ def build_turn(raw: Any, previous_project: Any, previous_pillars: Any, founder_t
     `verified` are numbers from the calculator. They win over what the AI read.
     """
     raw = _dict(raw)
-    reply = _text(raw.get("reply"), 2500)
+    reply = without_insults(_text(raw.get("reply"), 2500))
     if len(reply) < 20:
         raise ValueError("AI answer had no reply text")
     speaker = target or raw.get("speaker_id")

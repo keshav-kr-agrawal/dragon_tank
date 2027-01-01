@@ -32,9 +32,11 @@ From the repo README, checked live on 1 January 2027.
 
 ## What is broken
 
-**The Final Ruling does not produce a verdict.** Last checked on the live demo on 19 December 2026: the page loads, a typed pitch gets a mentor reply, but pressing the button for the final ruling does nothing and the status stays at "Awaiting Pitch". The fault was traced to the ruling step's own code, not to the API key or to the free Gemini quota running out. The verdict screen itself exists (`frontend/components/pitch/Verdict.tsx`), so what is broken is the path that asks for the ruling, not how a verdict is displayed. Nothing has been committed since, and the repo has had no push since 26 December.
+**Classes are switched off on the live demo.** `/api/health` reports `classes_ready: false` because no database is connected, so no teacher can make a class there. Connect Supabase and run `supabase/classes.sql`.
 
-Two caveats on that. It is a check from 19 December, not a test run today, so treat it as current only until someone runs a full pitch on the demo. And it matters more than a cosmetic bug: the verdict is the product's payoff, and it is the thing the class feature signs and stores.
+**The Final Ruling works again.** It was broken in the 19 December check, but that was an older version: the text "Awaiting Pitch" is only in old commits. On 1 January 2027 a sample pitch was run on the live demo in a phone-sized browser. The answer, all six votes and the verdict appeared, each within about five seconds.
+
+The same run showed a verdict that insulted the student, a score that fell from 56 to 53 without new information, and a numbers strip full of dashes. These are fixed in the code. [`PLAN.md`](./PLAN.md) lists what changed and what comes next.
 
 ## hack-mas 2026 submission
 
@@ -69,7 +71,7 @@ It sits close to what Mira already does, a voice investor who interrupts and poi
 ## Open decisions
 
 1. **Which repo is the trunk.** `dragon_tank` and `hackmas-dragon-tank` now hold the same code with different READMEs, and two trunks will drift. Pick one and archive the other.
-2. **Fix the Final Ruling before anything else is demoed.** It is the payoff, and it does not work.
+2. **Connect the database, so that classes work on the live demo.** No college can try the product before that.
 3. **Whether to connect the Voqalize MCP server.** It is a standing grant to a third party inside the coding agent, and the same result is reachable by making an agent and keys by hand in the Voqalize dashboard.
 4. **Whether Mentor is new work or an extension of Dragon Tank.** That decides whether it can be entered in Developers Assemble at all.
 5. **Names and likeness.** The six Dragons voice real Shark Tank India investors with AI-written lines, and the name sits close to Shark Tank and Dragons' Den. An earlier read suggested invented mentors and a rename. No decision has been made, and both the repo and the demo are public.
@@ -80,4 +82,4 @@ It sits close to what Mira already does, a voice investor who interrupts and poi
 - The repo was read live on 1 January 2027: file tree, README, `docs/voqalize.md`, `frontend/components/pitch/Verdict.tsx`.
 - The 1 January mail was read in keshavhack13@gmail.com, message ID above.
 - The hack-mas date and repo come from the repo's own creation time and from chat on 31 December 2026.
-- The Final Ruling fault is the 19 December 2026 live check. It has not been retested, so it stands until someone runs a pitch on the demo.
+- The Final Ruling was retested on the live demo on 1 January 2027 with one sample pitch, from the first message to the verdict.

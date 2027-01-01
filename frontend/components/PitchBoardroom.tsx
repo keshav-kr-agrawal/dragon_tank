@@ -8,11 +8,12 @@ import { DragonAvatar, Mood } from './pitch/DragonFace'
 import DragonPanel from './pitch/DragonPanel'
 import { DRAGON_FOCUS, dragonById, firstName, MIRA } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
+import LanguageSwitch from './pitch/LanguageSwitch'
 import Notebook, { NotebookTab } from './pitch/Notebook'
 import { NumbersStrip, OfferCard } from './pitch/NumbersPage'
 import PitchBuilder from './pitch/PitchBuilder'
 import SelectionMenu from './pitch/SelectionMenu'
-import { loadPitch, savePitch } from './pitch/storage'
+import { loadPitch, prefersHinglish, rememberHinglish, savePitch } from './pitch/storage'
 import { Assessment, emptySession, ExplainMode, Message, newId, newSessionId, Note, NumbersAction, PILLARS, Room, Session } from './pitch/types'
 import { joinedClass } from './classes/data'
 import { useSpeech } from './pitch/useSpeech'
@@ -155,6 +156,12 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
     void call.start(language)
   }
 
+  useEffect(() => setHinglish(prefersHinglish()), [])
+  const chooseLanguage = (on: boolean) => {
+    setHinglish(on)
+    rememberHinglish(on)
+  }
+
   useEffect(() => {
     const saved = pitchId ? loadPitch(pitchId) : undefined
     if (saved) {
@@ -269,7 +276,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
     }
 
     try {
-      const turn = await sendPitch(before, said, final ? null : target, final)
+      const turn = await sendPitch(before, said, final ? null : target, final, hinglish)
       if (run !== generation.current) return
       const reply: Message = {
         id: newId(),
@@ -474,7 +481,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               speakerMood={moodOf(lastReply)}
               votes={waiting ? [] : latestVotes.slice(0, revealed)}
             />}
-            {session.ledger && hasNumbers && <NumbersStrip ledger={session.ledger} onOpen={() => openNotebook('numbers')} />}
+            {session.ledger && hasNumbers && <NumbersStrip ledger={session.ledger} project={session.project} inCall={call.active} onOpen={() => openNotebook('numbers')} />}
 
             {/* The floor */}
             <div ref={floorRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
@@ -484,6 +491,8 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                     <PitchBuilder onDone={(p) => void pitch(p)} onCancel={() => setBuilding(false)} />
                   ) : (
                     <Opening
+                      hinglish={hinglish}
+                      onHinglish={chooseLanguage}
                       onBuild={() => setBuilding(true)}
                       onType={() => inputRef.current?.focus()}
                       onCall={VOICE_ENABLED ? () => setOfferingCall(true) : undefined}
@@ -513,6 +522,7 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
                           onSkip={() => setRevealed(Infinity)}
                           onSession={m.id === lastVerdictId ? (change) => setSession((s) => ({ ...s, ...change })) : undefined}
                           onKit={() => openNotebook('kit')}
+                          onPlan={() => openNotebook('plan')}
                         >
                           <p data-explainable><ExplainableText text={m.content} terms={m.terms} onTerm={onTerm} /></p>
                         </Verdict>
@@ -684,12 +694,12 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
               onRetry={(note, parent) => void fetchNote(note, parent)}
               onTerm={(term, context) => explain(term, context, 'meaning')}
               hinglish={hinglish}
-              onHinglish={setHinglish}
+              onHinglish={chooseLanguage}
               plan={plan}
               tests={session.tests}
               onReport={(task, result) => void pitch(`I did this test: ${task}\nWhat happened: ${result}`, { test: { task, result } })}
               busy={busy}
-              numbers={{ ledger: session.ledger, ...numbersStatus, busy, onChange: (c) => void editNumbers(c) }}
+              numbers={{ ledger: session.ledger, project: session.project, ...numbersStatus, busy, onChange: (c) => void editNumbers(c) }}
               assessment={assessment}
               scores={session.scores}
               kit={{
@@ -712,8 +722,10 @@ export default function PitchBoardroom({ pitchId, draft, onNewPitch, onBackToHom
 }
 
 function Opening({
-  onBuild, onType, onCall, onSample
+  hinglish, onHinglish, onBuild, onType, onCall, onSample
 }: {
+  hinglish: boolean
+  onHinglish: (on: boolean) => void
   onBuild: () => void
   onType: () => void
   /** Only where voice calls are switched on */
@@ -729,8 +741,12 @@ function Opening({
         They’re listening. What are you building?
       </h2>
       <p className="mt-3 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
-        One Dragon answers at a time and goes for the weak spot. You start at zero and earn points with proof.
+        One Dragon answers at a time. They are hard on the idea, never on you. A low first score is normal, and it goes
+        up when you bring proof.
       </p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[15px] text-muted">
+        The Dragons should speak <LanguageSwitch hinglish={hinglish} onHinglish={onHinglish} />
+      </div>
       <div className="mt-6 flex flex-wrap gap-2.5">
         {onCall && <button onClick={onCall} className="btn-primary"><Mic size={17} /> Pitch out loud to Mira</button>}
         <button onClick={onBuild} className={onCall ? 'btn-secondary' : 'btn-primary'}>Help me pitch, 5 questions</button>

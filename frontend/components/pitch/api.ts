@@ -37,11 +37,12 @@ export function toHistory(messages: Message[]) {
   }))
 }
 
-export function sendPitch(session: Session, text: string, dragonId: string | null, final: boolean) {
+export function sendPitch(session: Session, text: string, dragonId: string | null, final: boolean, hinglish: boolean) {
   return post<TurnResponse>('/api/pitch', {
     text,
     dragon_id: dragonId,
     final,
+    hinglish,
     session_id: session.sessionId,
     history: toHistory(session.messages),
     memory: session.memory,

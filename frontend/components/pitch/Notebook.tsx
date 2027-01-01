@@ -3,6 +3,7 @@ import { ChevronDown, RotateCw, X } from 'lucide-react'
 import type { Assessment, NextStep, Note, Plan, Session } from './types'
 import { EVIDENCE_LABEL, openSteps, PILLARS } from './types'
 import KitPage from './KitPage'
+import LanguageSwitch from './LanguageSwitch'
 import NumbersPage, { storyLines, type NumbersProps } from './NumbersPage'
 import { IconSend } from '../IshaanIcons'
 
@@ -98,20 +99,7 @@ function NotesPage({
     <>
       <div className="flex items-center justify-between gap-3 px-6 pt-4 text-[13px] text-muted">
         <span>Private. The Dragons cannot see this.</span>
-        <div role="group" aria-label="Language of explanations" className="flex shrink-0 rounded-lg bg-surface p-0.5">
-          {[false, true].map((value) => (
-            <button
-              key={String(value)}
-              aria-pressed={hinglish === value}
-              onClick={() => onHinglish(value)}
-              className={`rounded-md px-2.5 py-1.5 font-semibold ${
-                hinglish === value ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'
-              }`}
-            >
-              {value ? 'Hinglish' : 'English'}
-            </button>
-          ))}
-        </div>
+        <LanguageSwitch hinglish={hinglish} onHinglish={onHinglish} />
       </div>
 
       <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-4 px-6">

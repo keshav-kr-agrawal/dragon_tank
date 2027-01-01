@@ -8,7 +8,7 @@ import { DragonAvatar, Mood } from './pitch/DragonFace'
 import { DRAGON_FOCUS, dragonById } from './pitch/dragons'
 import ExplainableText from './pitch/ExplainableText'
 import { deletePitch, listPitches, pitchName } from './pitch/storage'
-import type { Session } from './pitch/types'
+import { openSteps, type Session } from './pitch/types'
 import { Logo, SiteFooter } from './SiteShell'
 
 type EnterPitch = (options?: { id?: string; draft?: string }) => void
@@ -158,8 +158,13 @@ function SavedPitches({ onEnterPitch }: { onEnterPitch: EnterPitch }) {
               <span className="min-w-0">
                 <span className="block truncate text-lg font-semibold">{pitchName(p)}</span>
                 <span className="block text-[15px] text-muted">
-                  {p.scores.length > 1 ? `Went from ${p.scores[0]} to ${p.scores[p.scores.length - 1]}. ` : ''}Continue
+                  {p.scores.length > 1 && p.scores[0] !== p.scores[p.scores.length - 1] ? `Went from ${p.scores[0]} to ${p.scores[p.scores.length - 1]}. ` : ''}Continue
                 </span>
+                {openSteps(p)[0] && (
+                  <span className="mt-0.5 line-clamp-2 text-[15px]">
+                    <span className="font-semibold">To test: </span>{openSteps(p)[0].task}
+                  </span>
+                )}
               </span>
             </button>
             {deleting === p.id ? (
@@ -381,8 +386,9 @@ function Scoring() {
 const FAQ = [
   { q: 'Are these the real people?', a: 'No. They are AI characters inspired by public business personalities. The real people have not taken part in or approved this site.' },
   { q: 'Can I get real investment here?', a: 'No. This is practice. The report and the script are meant for your class, a hackathon, an incubator or a real investor later.' },
+  { q: 'Will the Dragons insult me?', a: 'No. They are hard on the idea, never on you. Every criticism comes with something you can do about it.' },
   { q: 'I only have an idea. Is it too early?', a: 'No, but expect a low score. You will learn what to test first, usually in a week and for very little money.' },
-  { q: 'What if I don’t know the business words?', a: 'Tap or select any words in a reply to get the meaning, the formula and what it means for your project, in English or Hinglish.' },
+  { q: 'What if I don’t know the business words?', a: 'Tap or select any words in a reply to get the meaning, the formula and what it means for your project. The Dragons and the explanations can both speak Hinglish.' },
   { q: 'Who can see my pitch?', a: 'Your pitches are saved in your browser, and the text is sent to an AI provider to write the replies. The privacy page says exactly what is kept.' },
   { q: 'Can the AI be wrong?', a: 'Yes. Check facts about laws, prices and competitors yourself before you rely on them.' }
 ]

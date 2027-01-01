@@ -8,11 +8,12 @@ Dragon Tank is a learning tool. The Dragons are AI characters inspired by public
 
 - **Start without a perfect pitch**: five short questions build it, and "I don't know yet" is an allowed answer.
 - **Pitch** by typing or speaking. One Dragon answers at a time and goes for the weakest part of the project. The student can also choose who answers.
-- **Select any words** in a reply and choose **Meaning**, **Formula** or **In my project**. Difficult words are already underlined and can be clicked. The explanation appears in the notebook on the right (a sheet on phones), uses the project's own numbers, and takes follow-up questions. English or Hinglish.
+- **Select any words** in a reply and choose **Meaning**, **Formula** or **In my project**. Difficult words are already underlined and can be clicked. The explanation appears in the notebook on the right (a sheet on phones), uses the project's own numbers, and takes follow-up questions.
+- **Choose English or Hinglish** before pitching. The Dragons' replies and the explanations both follow it, and the browser remembers it.
 - **See what to do**: how to answer the Dragon's question well, tests to run this week with a clear pass or fail result, what could kill the project, and what customers use today.
 - **Do the test, then come back**: press "I did this", report what happened, and the Dragons judge the new proof.
 - **Get a score that is hard to earn** (see below). Every reply shows what the answer did to the score.
-- **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons. The verdict can be shared as a picture, and the full report saved as a PDF.
+- **Ask for the final verdict**: all six Dragons say in, in on one condition, or out, with reasons, followed by the one test to do this week. Asking for it never changes the score. The verdict can be shared as a picture, and the full report saved as a PDF.
 - **Get a pitch to present**: a one-minute script with a practice timer, a slide outline and three likely jury questions. It uses only what the student said. Missing facts are left as marked gaps, and any number the student never gave is flagged by code.
 - **See the numbers**: price, costs and orders on one page, with what-ifs beside the saved plan and an undo.
 - **Pitch out loud to Mira** (optional): a fictional AI investor who listens, answers aloud, can be interrupted, and points at the student's numbers while speaking. Built with [Voqalize](https://voqalize.com). Setup, privacy and a 90-second demo: [`docs/voqalize.md`](./docs/voqalize.md).
@@ -45,6 +46,7 @@ The AI writes the words, but it does not have the last say on the score. [`backe
 
 - Four areas are scored: real need (30%), money (30%), can you build it (20%), can it grow (20%).
 - Evidence must match the founder's own words. If the AI claims proof the student never mentioned, it is treated as only a claim.
+- The Dragons criticise the idea, never the student. Sentences with insulting words are removed by code.
 - If one sale makes no profit, the total cannot go above 40. If money has not been discussed, it cannot go above 45.
 - Margin, break-even, share of users who pay, and valuation are calculated in Python from the student's numbers, not by the AI.
 - Below 50 points, no Dragon can give an unconditional "in".

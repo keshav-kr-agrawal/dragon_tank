@@ -201,6 +201,41 @@ def test_verdict_needs_a_pitch(api):
     assert api.post("/api/pitch", json={"final": True}).status_code == 422
 
 
+def test_asking_for_the_verdict_does_not_change_the_score(api, monkeypatch):
+    use_ai(monkeypatch, json.dumps(ai_answer()))
+    first = api.post("/api/pitch", json={"text": PITCH}).json()
+    harsher = ai_answer(votes=[{"dragon_id": d, "decision": "out", "reason": "Nobody paid yet."} for d in IDS])
+    for pillar in harsher["pillars"].values():
+        pillar["score"] = 1
+    again = {"session_id": first["session_id"], "memory": first["memory"], "history": [{"role": "founder", "content": PITCH}]}
+    dragon = {"role": "dragon", "speaker": "Ashneer Grover", "content": f"{first['reply']}\n{first['question']}".strip()}
+    again["history"].append(dragon)
+    use_ai(monkeypatch, json.dumps(harsher), json.dumps(harsher))
+    verdict = api.post("/api/pitch", json={**again, "final": True}).json()
+    assert len(verdict["votes"]) == 6 and verdict["assessment"]["score"] == first["assessment"]["score"] > 0
+    # New words are judged as before, also together with the verdict
+    told = api.post("/api/pitch", json={**again, "final": True, "text": "We stopped selling."}).json()
+    assert told["assessment"]["score"] < first["assessment"]["score"]
+
+
+def test_insults_never_reach_a_student():
+    reply = "Your valuation is delusional. You keep ₹42 from an order, and rent is not in it. Count the rent this week."
+    votes = [{"dragon_id": IDS[0], "decision": "out", "reason": "This is laughable! Nobody paid twice."}]
+    result = turn(ai_answer(reply=reply, votes=votes), final=True)
+    assert result["reply"] == "You keep ₹42 from an order, and rent is not in it. Count the rent this week."
+    assert result["votes"][0]["reason"] == "Nobody paid twice."
+    fair = "Garbage collection for lazy weekends has no paying customer yet."
+    assert turn(ai_answer(reply=fair))["reply"] == fair
+    assert "scold" not in server.pitch_system_prompt().lower()
+
+
+def test_dragons_answer_in_hinglish_only_when_asked(api, monkeypatch):
+    calls = use_ai(monkeypatch, json.dumps(ai_answer()), json.dumps(ai_answer()))
+    api.post("/api/pitch", json={"text": PITCH})
+    api.post("/api/pitch", json={"text": PITCH, "hinglish": True})
+    assert "Hinglish" not in calls[0] and "Hinglish" in calls[1]
+
+
 def test_explain_uses_ai_then_glossary(api, monkeypatch):
     offline = api.post("/api/explain", json={"text": "CAC"}).json()
     assert offline["source"] == "glossary" and "÷" in offline["formula"]

@@ -69,6 +69,23 @@ export function deleteAllPitches() {
   localStorage.removeItem(OLD_KEY)
 }
 
+// The language a student chose, for every later pitch in this browser
+const HINGLISH = 'dragon-tank-hinglish'
+export function prefersHinglish() {
+  try {
+    return localStorage.getItem(HINGLISH) === '1'
+  } catch {
+    return false
+  }
+}
+export function rememberHinglish(on: boolean) {
+  try {
+    localStorage.setItem(HINGLISH, on ? '1' : '0')
+  } catch {
+    // Private browsing: it simply is not remembered
+  }
+}
+
 export function pitchName(session: Session) {
   if (session.project.name) return String(session.project.name)
   const first = session.messages.find((m) => m.role === 'founder')?.content.replace(/^Who has the problem: /, '').split('\n')[0] ?? ''

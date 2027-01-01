@@ -323,6 +323,9 @@ def build_answer(raw: Any, pitch: Dict[str, Any], heard: Heard, latest: str, fou
         except LedgerError:
             pass
 
+    if final and not latest and judged(pitch):
+        # Nothing new was said, so asking for the verdict cannot change the score
+        raw = {**raw, "pillars": {}}
     turn = build_turn(raw, pitch["project"], pitch["pillars"], founder_text, dragon_ids, target, final, project_numbers(ledger))
     ledger = _adopt(ledger, turn["project"], founder_text)
 

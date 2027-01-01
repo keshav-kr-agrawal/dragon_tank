@@ -1,4 +1,4 @@
-import type { Change, Field, Results } from './types'
+import type { Change, Field, Project, Results } from './types'
 
 export const FIELDS: { id: Field; label: string; hint: string; unit: 'money' | 'count' }[] = [
   { id: 'price', label: 'Price', hint: 'What a customer pays for one order', unit: 'money' },
@@ -32,6 +32,15 @@ export function showBreakEven(r: Results) {
 
 export const showChange = (c: Change) =>
   c.from === null ? `${LABEL[c.field]} ${showValue(c.field, c.to)}` : `${LABEL[c.field]} ${showValue(c.field, c.from)} → ${showValue(c.field, c.to)}`
+
+/** Most students know the total cost of one sale, not its parts. In paise, like everything here. */
+export function fromTotalCost({ price_inr: price, unit_cost_inr: cost }: Project) {
+  if (typeof price !== 'number' || typeof cost !== 'number' || price <= 0) return null
+  return {
+    price: Math.round(price * 100), cost: Math.round(cost * 100), left: Math.round((price - cost) * 100),
+    margin: `${Math.round(((price - cost) / price) * 100)}%`.replace('-', '−')
+  }
+}
 
 /** Colour never stands alone: the sign and the words say the same */
 export const toneOf = (amount: number | null) => (amount === null ? 'text-ink' : amount < 0 ? 'text-[#A3211A]' : amount > 0 ? 'text-[#0B6B32]' : 'text-ink')

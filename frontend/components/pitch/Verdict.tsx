@@ -25,7 +25,7 @@ export function DecisionTag({ decision, short }: { decision: Vote['decision']; s
 
 /** The vote. While `revealed` is below six, the Dragons are still answering one by one. */
 export default function Verdict({
-  message, session, revealed, onSkip, onKit, onSession, children
+  message, session, revealed, onSkip, onKit, onPlan, onSession, children
 }: {
   message: Message
   session: Session
@@ -33,6 +33,8 @@ export default function Verdict({
   onSkip: () => void
   /** Opens the notebook page that writes the pitch to present */
   onKit: () => void
+  /** Opens the notebook page where the student reports a test */
+  onPlan: () => void
   /** Only for the newest verdict, the one that can be submitted to a class */
   onSession?: (change: Partial<Session>) => void
   children: React.ReactNode
@@ -41,6 +43,8 @@ export default function Verdict({
   const [problem, setProblem] = useState('')
   const votes = message.votes ?? []
   const finished = revealed >= votes.length
+  // Only under the newest verdict: an older one would show today's test
+  const step = onSession ? openSteps(session)[0] : undefined
 
   const share = async () => {
     setProblem('')
@@ -84,6 +88,15 @@ export default function Verdict({
           </p>
           <p className="mt-2 font-display text-2xl font-semibold">{message.verdict}</p>
           <div className="mt-3 text-base leading-relaxed">{children}</div>
+          {step && (
+            <section aria-label="Your test for this week" className="mt-6 border-l-[3px] border-marigold pl-4">
+              <h3 className="text-sm font-semibold text-muted">Do this one thing this week</h3>
+              <p className="mt-1 text-lg font-semibold leading-snug">{step.task}</p>
+              {step.done_when && <p className="mt-1.5 leading-relaxed"><span className="font-semibold">Result to look for: </span>{step.done_when}</p>}
+              <p className="mt-1.5 text-[15px] text-muted">This pitch is saved on this device. Come back with what happened, good or bad, and your score can move.</p>
+              <button onClick={onPlan} className="btn-secondary mt-3 !px-4 !py-2 !text-sm">See how to do it</button>
+            </section>
+          )}
           <div className="mt-6 flex flex-wrap gap-2.5">
             <button onClick={share} className="btn-primary"><Share2 size={17} /> Share my verdict</button>
             <button onClick={() => window.print()} className="btn-secondary"><FileText size={17} /> Save report as PDF</button>
